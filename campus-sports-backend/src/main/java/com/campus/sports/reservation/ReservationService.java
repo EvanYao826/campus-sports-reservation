@@ -75,13 +75,13 @@ public class ReservationService {
         return db.queryForList("""
             SELECT r.reservation_no AS reservationNo,r.venue_name_snapshot AS name,
               r.start_time AS start,r.end_time AS endTime,r.status,r.expire_time AS expireTime,
-              c.image,v.location,u.real_name AS student
+              c.image,v.location,CASE WHEN ? THEN u.username ELSE u.real_name END AS student
             """+finance+"""
             FROM reservation r JOIN venue v ON v.id=r.venue_id JOIN venue_category c ON c.id=v.category_id
             JOIN sys_user u ON u.id=r.user_id
             LEFT JOIN payment_order p ON p.id=(SELECT MAX(id) FROM payment_order WHERE reservation_id=r.id)
             LEFT JOIN refund_order f ON f.payment_id=p.id
-            WHERE """+" "+scope+" ORDER BY r.id DESC",actor.id());
+            WHERE """+" "+scope+" ORDER BY r.id DESC",actor.student(),actor.id());
     }
 
     private Locked lock(String no,long user) {

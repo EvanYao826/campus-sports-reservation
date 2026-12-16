@@ -14,7 +14,9 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(a -> a
-                .requestMatchers("/api/auth/**", "/api/venues", "/api/venues/*/availability").permitAll()
+                .requestMatchers("/api/auth/profile").hasRole("PENDING")
+                .requestMatchers("/api/auth/code", "/api/auth/register").anonymous()
+                .requestMatchers("/api/auth/session", "/api/venues", "/api/venues/*/availability").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/activities", "/api/activities/{id}").permitAll()
                 .requestMatchers("/api/admin/activities", "/api/admin/activities/**").hasRole("ADMIN")
                 .requestMatchers("/api/admin/**").hasAnyRole("ADMIN","VENUE_MANAGER")

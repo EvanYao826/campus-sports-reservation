@@ -26,6 +26,14 @@ services:
       TZ: Asia/Shanghai
       DB_PASSWORD: ${DB_PASSWORD:-sports-local}
       SPRING_PROFILES_ACTIVE: demo
+      OTP_DEMO: ${OTP_DEMO:-true}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMS_URL: ${SMS_URL:-}
+      SMS_TOKEN: ${SMS_TOKEN:-}
       MAVEN_OPTS: -Xmx320m
     command: ["mvn", "-B", "-ntp", "spring-boot:run", "-Dspring-boot.run.jvmArguments=-Xmx320m"]
     volumes:
