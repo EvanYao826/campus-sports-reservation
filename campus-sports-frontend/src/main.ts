@@ -9,12 +9,14 @@ import './style.css'
 import App from './App.vue'
 import Venues from './Venues.vue'
 import Orders from './Orders.vue'
+import Admin from './Admin.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/', component: Venues },
     { path: '/orders', component: Orders },
+    { path: '/admin', component: Admin },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ],
   scrollBehavior: () => ({ top: 0 })
