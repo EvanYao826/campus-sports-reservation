@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
 import { ElMessage } from 'element-plus'
 
-interface User { id: number; name: string; username: string; role: 'STUDENT' | 'ADMIN' | 'VENUE_MANAGER' }
+interface User { id: number; username: string; role: 'STUDENT' | 'ADMIN' | 'VENUE_MANAGER' }
+interface SessionData { user: User | null; csrf: string; profileRequired: boolean; demoCodes: boolean }
 export interface Venue {
   id: number; name: string; location: string; sport: string; image: string; indoor: boolean
   description: string; opens: string; closes: string; status: string; price: number
@@ -15,20 +16,25 @@ export interface Order {
 
 export const useSession = defineStore('session', {
   state: () => ({
-    user: null as User | null, csrf: '', ready: false, auth: false, registering: false,
-    next: '', offset: 0
+    user: null as User | null, csrf: '', ready: false, expired: false, offline: false,
+    profileRequired: false, demoCodes: false,
+    auth: null as { hint: string; next: string; registering: boolean } | null,
+    offset: 0
   }),
   getters: { staff: s => !!s.user && s.user.role !== 'STUDENT' },
   actions: {
+    prompt(hint = '学生和管理人员请使用账号登录', next = '', registering = false) {
+      this.auth = {hint, next, registering}
+    },
     async refresh() {
-      const data = await api<{user: User | null; csrf: string}>('/auth/session')
+      const data = await api<SessionData>('/auth/session')
       this.user = data.user
       this.csrf = data.csrf
-    },
-    login(next = '', register = false) {
-      this.next = next
-      this.registering = register
-      this.auth = true
+      this.profileRequired = data.profileRequired
+      this.demoCodes = data.demoCodes
+      if (data.profileRequired && !this.auth) this.prompt()
+      this.ready = true
+      this.expired = false
     }
   }
 })
@@ -37,7 +43,7 @@ export async function api<T>(path: string, body?: object, method = body ? 'POST'
   const session = useSession()
   const form = body instanceof URLSearchParams
   const result = await fetch('/api' + path, {
-    method, headers: body ? { 'X-CSRF-TOKEN': session.csrf,
+    method, headers: method !== 'GET' ? { 'X-CSRF-TOKEN': session.csrf,
       'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' } : {},
     body: form ? body.toString() : JSON.stringify(body)
   })
@@ -45,7 +51,8 @@ export async function api<T>(path: string, body?: object, method = body ? 'POST'
     if (result.status === 401 && path === '/auth/login') throw Error('账号或密码错误')
     if (result.status === 401 || result.status === 403) {
       if (path !== '/auth/session') await session.refresh()
-      if (!session.user) session.login()
+      if (session.profileRequired) throw Error('请先完成个人资料')
+      if (!session.user) session.expired = true
       throw Error(session.user ? '无操作权限，请刷新重试' : '请重新登录后继续')
     }
     const data = await result.json().catch(() => null)

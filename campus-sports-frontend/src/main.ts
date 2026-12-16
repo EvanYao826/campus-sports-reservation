@@ -10,15 +10,43 @@ import App from './App.vue'
 import Venues from './Venues.vue'
 import Orders from './Orders.vue'
 import Admin from './Admin.vue'
+import { useSession } from './api'
 
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/', component: Venues },
-    { path: '/orders', component: Orders },
-    { path: '/admin', component: Admin },
+    { path: '/login', component: Venues, meta: {guest: true} },
+    { path: '/register', component: Venues, meta: {guest: true} },
+    { path: '/orders', component: Orders, meta: {student: true} },
+    { path: '/admin', component: Admin, meta: {staff: true} },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ],
   scrollBehavior: () => ({ top: 0 })
+})
+router.beforeEach(async (to, from) => {
+  const session = useSession()
+  if (!session.ready) {
+    try { await session.refresh() }
+    catch { session.offline = true; return }
+    session.offline = false
+  }
+  const activities = to.path === '/activities'
+  const personal = activities && (to.query.scope === 'mine' || to.query.scope === 'joined')
+  if (to.meta.guest) {
+    if (session.user) return session.staff ? '/admin' : '/'
+    session.prompt(undefined, '', to.path === '/register')
+    return from.matched.length ? false : '/'
+  }
+  if (!session.user && (to.meta.student || to.meta.staff || personal)) {
+    const hint = to.meta.staff ? '请使用管理账号登录' : to.path === '/orders' ? '登录后查看我的预约'
+      : personal ? (to.query.scope === 'mine' ? '登录后查看我的申报' : '登录后查看我的报名') : '登录后申报校园活动'
+    session.prompt(hint, to.fullPath)
+    // Keep the current page and its filters. A direct link needs a public page behind the dialog.
+    if (from.matched.length) return false
+    return to.path.startsWith('/activities') ? '/activities' : '/'
+  }
+  if (to.meta.staff && !session.staff) return '/'
+  if ((to.meta.admin && session.user?.role !== 'ADMIN') || ((to.meta.student || activities) && session.staff)) return '/admin'
 })
 createApp(App).use(createPinia()).use(router).mount('#app')
