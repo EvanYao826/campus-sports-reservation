@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.sports.mapper.ReservationMapper">
+    <select id="orders" resultType="com.campus.sports.vo.ReservationVO">
+        SELECT r.reservation_no, r.venue_name_snapshot AS name, r.start_time AS start, r.end_time,
+               r.status, r.expire_time, c.image, v.location,
+               <choose>
+                   <when test="role == 'STUDENT'">u.username</when>
+                   <otherwise>u.real_name</otherwise>
+               </choose> AS student,
+               <choose>
+                   <when test="role == 'VENUE_MANAGER'">
+                       NULL AS amount, NULL AS payment_no, NULL AS payment_status, NULL AS refund_no
+                   </when>
+                   <otherwise>
+                       r.amount, p.payment_no, p.status AS payment_status, f.refund_no
+                   </otherwise>
+               </choose>
+        FROM reservation r JOIN venue v ON v.id = r.venue_id
+        JOIN venue_category c ON c.id = v.category_id
+        JOIN sys_user u ON u.id = r.user_id
+        <if test="role != 'VENUE_MANAGER'">
+            LEFT JOIN payment_order p ON p.id = (SELECT MAX(id) FROM payment_order WHERE reservation_id = r.id)
+            LEFT JOIN refund_order f ON f.payment_id = p.id
+        </if>
+        WHERE
+        <choose>
+            <when test="role == 'STUDENT'">r.user_id = #{user}</when>
+            <when test="role == 'VENUE_MANAGER'">
+                EXISTS (SELECT 1 FROM venue_manager WHERE venue_id = r.venue_id AND user_id = #{user})
+            </when>
+            <when test="role == 'ADMIN'">TRUE</when>
+            <otherwise>FALSE</otherwise>
+        </choose>
+        ORDER BY r.id DESC
+    </select>
+</mapper>

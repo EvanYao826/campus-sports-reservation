@@ -1,0 +1,6 @@
+package com.campus.sports.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+public record ReservationRequest(long venueId, LocalDateTime start, int minutes, BigDecimal expectedAmount) {}
