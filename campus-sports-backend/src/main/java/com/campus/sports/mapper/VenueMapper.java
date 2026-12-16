@@ -1,0 +1,38 @@
+package com.campus.sports.mapper;
+
+import com.campus.sports.entity.PriceRule;
+import com.campus.sports.entity.TimeBlock;
+import com.campus.sports.vo.VenueVO;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.apache.ibatis.annotations.*;
+
+@Mapper
+public interface VenueMapper {
+    @Select("SELECT id FROM venue WHERE id = #{id} FOR UPDATE")
+    Long lock(long id);
+
+    @Update("UPDATE venue SET status = #{status} WHERE id = #{id}")
+    int changeStatus(@Param("id") long id, @Param("status") String status);
+
+    List<VenueVO> list(@Param("day") LocalDate day, @Param("weekday") int weekday,
+                         @Param("venue") Long venue, @Param("manager") Long manager);
+
+    @Select("""
+            SELECT venue_id, user_id, start_time, end_time FROM reservation
+            WHERE (venue_id = #{venue} OR user_id = #{user}) AND start_time < #{until} AND end_time > #{day}
+              AND (status = 'CONFIRMED' OR (status = 'PENDING_PAYMENT' AND expire_time > #{now}))
+            UNION ALL
+            SELECT venue_id, 0, start_time, end_time FROM venue_maintenance
+            WHERE venue_id = #{venue} AND status IN ('PLANNED', 'ACTIVE') AND start_time < #{until} AND end_time > #{day}
+            """)
+    List<TimeBlock> blocks(@Param("venue") long venue, @Param("user") long user, @Param("day") LocalDate day,
+                           @Param("until") LocalDate until, @Param("now") LocalDateTime now);
+
+    @Select("""
+            SELECT start_time, end_time, unit_price FROM venue_price_rule
+            WHERE venue_id = #{venue} AND effective_date <= #{day} AND (end_date IS NULL OR end_date >= #{day})
+            """)
+    List<PriceRule> prices(@Param("venue") long venue, @Param("day") LocalDate day);
+}

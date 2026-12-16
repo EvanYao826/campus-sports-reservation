@@ -26,3 +26,6 @@ server:
       cookie:
         same-site: lax
       timeout: 2h
+mybatis-plus:
+  configuration:
+    arg-name-based-constructor-auto-mapping: true

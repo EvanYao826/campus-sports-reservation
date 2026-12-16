@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.sports.mapper.VenueMapper">
+    <select id="list" resultType="com.campus.sports.vo.VenueVO">
+        SELECT v.id, v.venue_name AS name, v.location, c.category_name AS sport, c.image, v.indoor,
+               v.description, v.status, s.start_time AS opens, s.end_time AS closes,
+               CASE WHEN v.pricing_type = 'FREE' THEN 0 ELSE
+                   (SELECT MIN(unit_price) FROM venue_price_rule p
+                    WHERE p.venue_id = v.id AND p.effective_date &lt;= #{day}
+                      AND (p.end_date IS NULL OR p.end_date >= #{day}))
+               END AS price
+        FROM venue v JOIN venue_category c ON c.id = v.category_id
+        JOIN venue_schedule s ON s.venue_id = v.id AND s.week_day = #{weekday}
+        <where>
+            <if test="venue != null">AND v.id = #{venue}</if>
+            <if test="manager != null">
+                AND EXISTS (SELECT 1 FROM venue_manager m WHERE m.venue_id = v.id AND m.user_id = #{manager})
+            </if>
+        </where>
+        ORDER BY v.id, s.start_time
+    </select>
+</mapper>
