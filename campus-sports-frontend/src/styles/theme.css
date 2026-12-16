@@ -79,7 +79,7 @@ small { font-size: 13px; font-weight: 400; color: var(--muted); }
 .outline { border: 1px solid var(--line); background: #c8ffc409; }
 .outline:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
 
-/* Soft floodlights and faint lane markings stay behind all app content. */
+/* 灯光和跑道线置于页面内容下方。 */
 .ambient {
   position: fixed;
   inset: 0;

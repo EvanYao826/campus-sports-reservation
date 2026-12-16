@@ -46,7 +46,7 @@ router.beforeEach(async (to, from) => {
     const hint = to.meta.staff ? '请使用管理账号登录' : to.path === '/orders' ? '登录后查看我的预约'
       : personal ? (to.query.scope === 'mine' ? '登录后查看我的申报' : '登录后查看我的报名') : '登录后申报校园活动'
     session.prompt(hint, to.fullPath)
-    // Keep the current page and its filters. A direct link needs a public page behind the dialog.
+    // 保留当前页面和筛选条件，直接打开受限链接时先显示可公开访问的页面。
     if (from.matched.length) return false
     return to.path.startsWith('/activities') ? '/activities' : '/'
   }

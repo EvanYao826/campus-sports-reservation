@@ -1,4 +1,4 @@
-/* Light surfaces with dark green ink for long forms and management lists. */
+/* 长表单和管理列表使用浅色背景与深绿色文字。 */
 .dialog.el-dialog, .admin-content, .light-form, .auth-form {
   --text: #112c1d;
   --muted: #50665b;
