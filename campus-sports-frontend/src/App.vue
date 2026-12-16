@@ -37,6 +37,7 @@ async function logout() {
     <RouterLink class="brand" to="/"><img src="/mark.svg" alt="">跃动校园</RouterLink>
     <nav aria-label="主导航">
       <RouterLink to="/">场地预约</RouterLink>
+      <RouterLink v-if="!session.staff" to="/activities" :class="{current: route.path==='/activities/new'}">活动中心</RouterLink>
       <RouterLink v-if="session.staff" to="/admin" :class="{current: adminPage}">管理后台</RouterLink>
       <RouterLink v-else to="/orders">我的预约</RouterLink>
       <button @click="rules=true">预约须知</button>

@@ -10,6 +10,7 @@ import App from './App.vue'
 import Venues from './Venues.vue'
 import Orders from './Orders.vue'
 import Admin from './Admin.vue'
+import Activities from './Activities.vue'
 import { useSession } from './api'
 
 const router = createRouter({
@@ -19,6 +20,8 @@ const router = createRouter({
     { path: '/login', component: Venues, meta: {guest: true} },
     { path: '/register', component: Venues, meta: {guest: true} },
     { path: '/orders', component: Orders, meta: {student: true} },
+    { path: '/activities', component: Activities },
+    { path: '/activities/new', component: () => import('./ActivityForm.vue'), meta: {student: true} },
     { path: '/admin', component: Admin, meta: {staff: true} },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ],

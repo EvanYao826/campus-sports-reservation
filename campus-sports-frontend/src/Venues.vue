@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ElDialog, ElMessage } from 'element-plus'
 import { Search, MapPin, Clock3, ArrowUpRight, ArrowRight, LayoutGrid, ChevronDown, CalendarDays, Check, SlidersHorizontal, House, Sun } from 'lucide-vue-next'
 import { api, useSession, fail, hour, yuan, localTime, type Venue, type Slot } from './api'
+import Activities from './Activities.vue'
 defineEmits(['rules'])
 const session=useSession(), router=useRouter()
 const venues=ref<Venue[]>([]), category=ref('全部'), query=ref(''), fee=ref('全部价格')
@@ -129,6 +130,7 @@ async function reserve(){
     <button v-if="failed" @click="load">重试</button>
     <button v-else-if="today" @click="query='';category='全部';fee='全部价格'">清空筛选</button>
   </div>
+  <Activities v-if="!session.staff" preview />
   <ElDialog v-model="dialog" :title="chosen?.name" width="660px" class="dialog booking" align-center>
     <template v-if="chosen && today">
       <p class="description">{{chosen.location}} · {{chosen.description}}</p>
