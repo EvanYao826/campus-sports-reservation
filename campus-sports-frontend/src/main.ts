@@ -23,6 +23,7 @@ const router = createRouter({
     { path: '/activities', component: Activities },
     { path: '/activities/new', component: () => import('./ActivityForm.vue'), meta: {student: true} },
     { path: '/admin', component: Admin, meta: {staff: true} },
+    { path: '/admin/activities', component: Admin, meta: {staff: true, admin: true} },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ],
   scrollBehavior: () => ({ top: 0 })
