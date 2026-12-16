@@ -1,10 +1,10 @@
 package com.campus.sports.security;
 
-import java.io.IOException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.data.redis.RedisConnectionFailureException;
@@ -12,7 +12,7 @@ import org.springframework.data.redis.RedisSystemException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-// Session lookup happens before the MVC exception handlers can return a JSON error.
+// 会话读取早于 MVC 异常处理，因此在过滤器中统一处理 Redis 不可用的情况。
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class SessionAvailabilityFilter extends OncePerRequestFilter {
