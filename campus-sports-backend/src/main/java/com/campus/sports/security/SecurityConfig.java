@@ -15,6 +15,8 @@ public class SecurityConfig {
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(a -> a
                 .requestMatchers("/api/auth/**", "/api/venues", "/api/venues/*/availability").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/activities", "/api/activities/{id}").permitAll()
+                .requestMatchers("/api/admin/activities", "/api/admin/activities/**").hasRole("ADMIN")
                 .requestMatchers("/api/admin/**").hasAnyRole("ADMIN","VENUE_MANAGER")
                 .requestMatchers("/api/**").hasRole("STUDENT")
                 .anyRequest().permitAll())
