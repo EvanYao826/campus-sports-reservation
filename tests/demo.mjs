@@ -1,4 +1,4 @@
-// Run against an isolated demo instance. Test accounts and order history persist.
+// 请在隔离的演示环境运行，测试账号和订单会写入数据库。
 import assert from 'node:assert/strict'
 import { login } from './client.mjs'
 const stamp = Date.now()
@@ -7,6 +7,8 @@ assert.equal((await manager('admin/venues')).length,1)
 assert.equal((await admin('admin/venues')).length,4)
 await manager('admin/venues/2/opening',{open:false},403,'PUT')
 await a('admin/reservations',undefined,403)
+await admin('admin/venues/2/opening',{},400,'PUT')
+await admin('admin/venues/999999/opening',{open:true},404,'PUT')
 const today=(await a('venues')).now.slice(0,10)
 const day=new Date(Date.parse(today)+7*86400000).toISOString().slice(0,10)
 const book=(venueId,hour,expectedAmount=0)=>({venueId,start:day+'T'+hour+':00:00',minutes:60,expectedAmount})
@@ -19,6 +21,13 @@ const race=async(left,right)=>{
   assert.equal(ok.length,1,JSON.stringify(results.map(r=>r.reason?.message)))
   assert.match(results.find(r=>r.status==='rejected').reason.message,/reservations 409/)
   return [ok[0].value.reservationNo,results[0].status==='fulfilled']
+}
+// 关闭场地后，仍持有旧时段的学生也不能提交预约。
+await admin('admin/venues/2/opening',{open:false},200,'PUT')
+try {
+  await a('reservations',book(2,10),409)
+} finally {
+  await admin('admin/venues/2/opening',{open:true},200,'PUT')
 }
 const [no,first]=await race(()=>a('reservations',book(2,10),201),()=>b('reservations',book(2,10),201))
 const winner=first?a:b
@@ -41,6 +50,8 @@ for (const actor of [admin,manager]) {
 assert.equal(order.status,'PENDING_PAYMENT')
 const attempt={...paid,paymentNo:order.paymentNo,success:false}
 await b('payments/mock',attempt,404)
+await a('payments/mock',{...paid,paymentNo:order.paymentNo},400)
+assert.equal((await find(a,paid.reservationNo)).paymentNo,order.paymentNo)
 assert.equal((await a('payments/mock',attempt)).status,'FAILED')
 assert.equal((await a('payments/mock',attempt)).status,'FAILED')
 const retry=await find(a,paid.reservationNo)
@@ -54,4 +65,4 @@ await Promise.all([cancel(a,paid.reservationNo),cancel(a,paid.reservationNo)])
 assert.equal((await find(a,paid.reservationNo)).paymentStatus,'REFUNDED')
 await a('auth/logout',{},204)
 await a('reservations/my',undefined,401)
-console.log('PASS: auth, role scope, double booking, cross-court race, adjacent limits, price, payment retry, replay and refund')
+console.log('PASS 权限范围、场地开关、并发预约、跨场与连续时限、计价、支付重试、幂等与退款')
