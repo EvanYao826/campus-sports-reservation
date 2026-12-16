@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 const base = process.env.SPORTS_URL || 'http://127.0.0.1:8180'
 export function client() {
   let cookie='', csrf=''
-  return async (path, body, expected=200, method=body?'POST':'GET')=>{
+  return async (path, body, expected=200, method=body?'POST':'GET', server=base)=>{
     const form = body instanceof URLSearchParams
-    const res = await fetch(base+'/api/'+path,{method,headers:{cookie,'X-CSRF-TOKEN':csrf,
+    const res = await fetch(server+'/api/'+path,{method,headers:{cookie,'X-CSRF-TOKEN':csrf,
       'Content-Type':form?'application/x-www-form-urlencoded':'application/json'},
       body:form?body.toString():JSON.stringify(body)})
     const next=res.headers.get('set-cookie')
