@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.sports.mapper.ActivityMapper">
+    <select id="list" resultType="com.campus.sports.vo.ActivityVO">
+        SELECT a.id, a.title, a.sport, a.organizer, u.username AS leader, a.location,
+               a.start_time, a.end_time, a.capacity, a.description, a.status, a.created_at,
+               <choose>
+                   <when test="scope == 'ADMIN'">
+                       u.real_name AS applicant_name, a.review_reason, a.reviewed_at,
+                   </when>
+                   <otherwise>
+                       NULL AS applicant_name,
+                       IF(a.applicant_id = #{viewer}, a.review_reason, NULL) AS review_reason,
+                       IF(a.applicant_id = #{viewer}, a.reviewed_at, NULL) AS reviewed_at,
+                   </otherwise>
+               </choose>
+               (SELECT COUNT(*) FROM activity_registration x WHERE x.activity_id = a.id) AS count,
+               signup.user_id IS NOT NULL AS joined, IFNULL(a.applicant_id = #{viewer}, FALSE) AS mine
+        FROM sport_activity a JOIN sys_user u ON u.id = a.applicant_id
+        LEFT JOIN activity_registration signup ON signup.activity_id = a.id AND signup.user_id = #{viewer}
+        WHERE
+        <choose>
+            <when test="scope == 'published'">a.status = 'APPROVED'</when>
+            <when test="scope == 'mine'">a.applicant_id = #{viewer}</when>
+            <when test="scope == 'joined'">a.status = 'APPROVED' AND signup.user_id IS NOT NULL</when>
+            <when test="scope == 'ADMIN'">TRUE</when>
+            <when test="scope == 'DETAIL'">
+                a.id = #{id} AND (a.status = 'APPROVED' OR a.applicant_id = #{viewer})
+            </when>
+            <otherwise>FALSE</otherwise>
+        </choose>
+        ORDER BY
+        <choose>
+            <when test="scope == 'published'">a.end_time &lt;= CURRENT_TIMESTAMP, a.start_time, a.id</when>
+            <otherwise>a.id DESC</otherwise>
+        </choose>
+    </select>
+</mapper>

@@ -1,4 +1,4 @@
-// Run against an isolated demo instance. Test applications persist.
+// 请在隔离的演示环境运行，测试活动会写入数据库。
 import assert from 'node:assert/strict'
 import {client, login} from './client.mjs'
 
