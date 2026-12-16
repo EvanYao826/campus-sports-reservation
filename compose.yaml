@@ -1,0 +1,38 @@
+name: campus-sports
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: sports
+      MYSQL_USER: sports
+      MYSQL_PASSWORD: ${DB_PASSWORD:-sports-local}
+    volumes:
+      - data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -u sports -e 'SELECT 1' sports"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+    mem_limit: 640m
+  app:
+    image: maven:3.9-eclipse-temurin-17
+    working_dir: /app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      DB_PASSWORD: ${DB_PASSWORD:-sports-local}
+      SPRING_PROFILES_ACTIVE: demo
+      MAVEN_OPTS: -Xmx320m
+    command: ["mvn", "-B", "-ntp", "spring-boot:run", "-Dspring-boot.run.jvmArguments=-Xmx320m"]
+    volumes:
+      - ./campus-sports-backend:/app
+      - ./.local/m2:/root/.m2
+      - ./campus-sports-frontend/dist:/ui:ro
+    ports:
+      - "127.0.0.1:${SPORTS_PORT:-8180}:8080"
+volumes:
+  data:

@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: jdbc:mysql://db:3306/sports?connectionTimeZone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false
+    username: sports
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 8
+  web:
+    resources:
+      static-locations: file:/ui/
+server:
+  servlet:
+    session:
+      cookie:
+        same-site: lax
+      timeout: 2h
