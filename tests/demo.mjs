@@ -1,36 +1,7 @@
 // Run against an isolated demo instance. Test accounts and order history persist.
 import assert from 'node:assert/strict'
-const base = process.env.SPORTS_URL || 'http://127.0.0.1:8180'
-function client() {
-  let cookie='', csrf=''
-  return async (path, body, expected=200, method=body?'POST':'GET')=>{
-    const form = body instanceof URLSearchParams
-    const res = await fetch(base+'/api/'+path,{method,headers:{cookie,'X-CSRF-TOKEN':csrf,
-      'Content-Type':form?'application/x-www-form-urlencoded':'application/json'},
-      body:form?body.toString():JSON.stringify(body)})
-    const next=res.headers.get('set-cookie')
-    if(next) cookie=next.split(';')[0]
-    const raw=await res.text()
-    assert.equal(res.status,expected,path+' '+res.status+' '+raw)
-    const data=raw?JSON.parse(raw):null
-    if(data?.csrf) csrf=data.csrf
-    return data
-  }
-}
+import { login } from './client.mjs'
 const stamp = Date.now()
-async function login(username,register=false) {
-  const request=client()
-  await request('auth/session')
-  const password=register ? 'DemoTest81' : 'Sport123'
-  if(register){
-    const body={username,password,name:'测试学生',studentNo:username}
-    await request('auth/register',body,201)
-    await request('auth/register',body,409)
-  }
-  await request('auth/login',new URLSearchParams({username,password}),204)
-  assert.equal((await request('auth/session')).user.username,username)
-  return request
-}
 const [a,b,manager,admin] = await Promise.all([login('a'+stamp,true),login('b'+stamp,true),login('manager'),login('admin')])
 assert.equal((await manager('admin/venues')).length,1)
 assert.equal((await admin('admin/venues')).length,4)
@@ -63,6 +34,10 @@ await cancel(a,y.reservationNo)
 await a('reservations',book(1,14),409)
 const paid=await a('reservations',book(1,14,15),201)
 const order=await find(a,paid.reservationNo)
+assert.equal(order.student,'a'+stamp)
+for (const actor of [admin,manager]) {
+  assert.equal((await actor('admin/reservations')).find(o=>o.reservationNo===paid.reservationNo).student,'测试学生')
+}
 assert.equal(order.status,'PENDING_PAYMENT')
 const attempt={...paid,paymentNo:order.paymentNo,success:false}
 await b('payments/mock',attempt,404)
