@@ -25,6 +25,7 @@ public class ReservationService {
     }
 
     public record Booking(long venueId, LocalDateTime start, int minutes, BigDecimal expectedAmount) {}
+    private record Locked(long id, String status, BigDecimal amount, LocalDateTime start, LocalDateTime deadline) {}
     private static String number() { return UUID.randomUUID().toString().replace("-",""); }
     private static ResponseStatusException conflict(String message) {
         return new ResponseStatusException(CONFLICT,message);
@@ -83,8 +84,24 @@ public class ReservationService {
             WHERE """+" "+scope+" ORDER BY r.id DESC",actor.id());
     }
 
+    private Locked lock(String no,long user) {
+        return db.query("""
+            SELECT id,status,amount,start_time,expire_time FROM reservation
+            WHERE reservation_no=? AND user_id=? FOR UPDATE
+            """,(r,n)->new Locked(r.getLong(1),r.getString(2),r.getBigDecimal(3),
+                r.getObject(4,LocalDateTime.class),r.getObject(5,LocalDateTime.class)),no,user)
+            .stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND,"预约不存在"));
+    }
+
     private void closePending(long id) {
         db.update("UPDATE payment_order SET status='CLOSED' WHERE reservation_id=? AND status='PENDING'",id);
+    }
+
+    private boolean expired(Locked order, LocalDateTime time) {
+        if (!order.status.equals("PENDING_PAYMENT") || time.isBefore(order.deadline)) return false;
+        db.update("UPDATE reservation SET status='EXPIRED' WHERE id=?",order.id);
+        closePending(order.id);
+        return true;
     }
 
     @Scheduled(fixedDelay=5000)
@@ -99,5 +116,54 @@ public class ReservationService {
             db.update("UPDATE reservation SET status='EXPIRED' WHERE id=?",id);
             closePending(id);
         }
+    }
+
+    @Transactional
+    public String simulate(long user, String no, String paymentNo, boolean success) {
+        var order=lock(no,user);
+        var time=now();
+        if (expired(order,time)) return "EXPIRED";
+        var payments=db.queryForList("""
+            SELECT status FROM payment_order
+            WHERE payment_no=? AND reservation_id=? AND amount=? FOR UPDATE
+            """,String.class,paymentNo,order.id,order.amount);
+        if (payments.isEmpty()) throw conflict("支付单不匹配");
+        String state=payments.get(0);
+        if (!state.equals("PENDING")) return state;
+        if (!order.status.equals("PENDING_PAYMENT")) throw conflict("预约状态已变化");
+        if (!success) {
+            db.update("UPDATE payment_order SET status='FAILED' WHERE payment_no=?",paymentNo);
+            // The next attempt has its own number. Replaying this failed request creates no new attempts.
+            db.update("INSERT INTO payment_order(payment_no,reservation_id,amount,status) VALUES (?,?,?,'PENDING')",
+                    number(),order.id,order.amount);
+            return "FAILED";
+        }
+        db.update("UPDATE payment_order SET status='SUCCESS', paid_at=? WHERE payment_no=?",time,paymentNo);
+        db.update("UPDATE reservation SET status='CONFIRMED' WHERE id=?",order.id);
+        return "SUCCESS";
+    }
+
+    @Transactional
+    public String cancel(long user,String no) {
+        var order=lock(no,user);
+        var time=now();
+        if (expired(order,time)) return "EXPIRED";
+        if (order.status.equals("CANCELLED")) return "CANCELLED";
+        if (order.status.equals("PENDING_PAYMENT")) {
+            closePending(order.id);
+        } else if (order.status.equals("CONFIRMED")) {
+            if (order.start.isBefore(time.plusHours(2))) throw conflict("距开场不足两小时，无法自行取消");
+            if (order.amount.signum()>0) {
+                int rows=db.update("""
+                    INSERT INTO refund_order(refund_no,payment_id,amount,reason,status,refunded_at)
+                    SELECT ?,id,amount,'学生取消','SUCCESS',? FROM payment_order
+                    WHERE reservation_id=? AND status='SUCCESS' AND amount=?
+                    """,number(),time,order.id,order.amount);
+                if (rows!=1) throw conflict("未找到对应收款记录");
+                db.update("UPDATE payment_order SET status='REFUNDED' WHERE reservation_id=? AND status='SUCCESS'",order.id);
+            }
+        } else throw conflict("当前预约不能取消");
+        db.update("UPDATE reservation SET status='CANCELLED',cancelled_by=?,cancel_reason='学生取消' WHERE id=?",user,order.id);
+        return "CANCELLED";
     }
 }
