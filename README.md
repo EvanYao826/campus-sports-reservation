@@ -1,18 +1,256 @@
+<div align="center">
+
+<img src="campus-sports-frontend/public/mark.svg" width="64" alt="跃动校园标志">
+
 # 跃动校园 · 校园体育场地预约管理系统
 
-Spring Boot 3 + MyBatis-Plus + MySQL 8.4 + Vue 3 + TypeScript。当前为本地演示版，支持学生注册登录、场地预约、模拟支付、订单取消、活动申报与报名、后台管理与活动审核。
+**查空闲时段、约运动场地、发起校园活动。学生和场馆老师在同一个 Web 应用里协作。**
 
-[验证码注册与资料保护](docs/验证码注册与资料保护.md) · [活动中心与验收步骤](docs/活动中心与模块借鉴.md) · [首轮验收与启动](docs/首轮验收.md) · [V1.1 规划书](docs/项目规划书.md) · [开发路线图](docs/V1.1/P-实施计划.md)
+![Java 17](https://img.shields.io/badge/Java-17-E76F00?logo=openjdk&logoColor=white)
+![Spring Boot 3.5](https://img.shields.io/badge/Spring_Boot-3.5-6DB33F?logo=springboot&logoColor=white)
+![Vue 3](https://img.shields.io/badge/Vue-3-42B883?logo=vuedotjs&logoColor=white)
+![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![MySQL 8.4](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
+![Redis 8](https://img.shields.io/badge/Redis-8-DC382D?logo=redis&logoColor=white)
+[![MIT License](https://img.shields.io/badge/License-MIT-076D0B)](LICENSE)
 
-使用 Node 22.12+、pnpm 11、Docker Compose，在仓库根目录执行以下命令。
+[应用展示](#preview) · [快速启动](#start) · [演示账号](#demo) · [系统架构](#architecture) · [业务设计](#design) · [回归测试](#tests) · [项目文档](#docs)
+
+</div>
+
+## 📖 项目简介
+
+跃动校园是一个软件工程毕业设计项目，采用 Spring Boot + Vue 前后端分离架构，支持桌面和手机浏览器。访客可以先查场地、看价格和浏览已发布活动。点击「立即预约」「立即报名」或查看个人记录时，页面才会弹出登录窗口。
+
+- **场地预约**支持篮球、羽毛球、网球和乒乓球。免费场地提交即确认，收费场地先保留时段，支付成功后确认。
+- **活动中心**支持学生申报、管理员审核、驳回修改、限额报名和取消报名。首页展示最近三项尚未开始的活动。
+- **管理后台**按角色和负责场地限制数据范围。系统管理员可暂停新预约、审核活动，场馆管理老师可查看负责场地及相关订单。
+
+> [!NOTE]
+> 当前为本地演示版。场地和活动均为示例数据，支付与退款不涉及真实资金。验证码默认在注册弹窗内模拟展示，真实投递需另行配置。
+
+<a id="preview"></a>
+## 📸 应用展示
+
+**场地预约** · 按运动类型、价格或位置筛选，点击「查看时段」即可查询空闲时间。
+
+[![场地预约首页，展示四类场地、开放时间、位置与价格](docs/screenshots/venues.jpg)](docs/screenshots/venues.jpg)
+
+| 活动中心 | 管理后台 |
+| :---: | :---: |
+| [![活动广场，展示举办单位、负责人、时间地点与报名人数](docs/screenshots/activities.jpg)](docs/screenshots/activities.jpg) | [![系统管理员查看场地开放状态、开放时间和收费标准](docs/screenshots/admin.jpg)](docs/screenshots/admin.jpg) |
+
+| 手机端 · 选择时段 | 手机端 · 模拟支付 | 手机端 · 活动报名 |
+| :---: | :---: | :---: |
+| [![选择羽毛球场和 1.5 小时的预约时段](docs/screenshots/booking.jpg)](docs/screenshots/booking.jpg) | [![模拟支付弹窗，展示金额、付款倒计时和成功失败选项](docs/screenshots/payment.jpg)](docs/screenshots/payment.jpg) | [![篮球交流赛详情、报名人数和报名入口](docs/screenshots/event.jpg)](docs/screenshots/event.jpg) |
+
+截图来自本地运行的应用，手机端使用 Chromium 触摸视口。点击图片可查看原图。[场地示意图来源](docs/场地示意图.md)
+
+<a id="start"></a>
+## 🚀 快速启动
+
+准备 Node.js 22.12+、pnpm 11 和带 Compose 的 Docker。后端使用仓库中的 [pom.xml](campus-sports-backend/pom.xml)，容器内已包含 Maven 和 JDK 17。
 
 ```bash
+git clone https://github.com/EvanYao826/campus-sports-reservation.git
+cd campus-sports-reservation
+
 pnpm --dir campus-sports-frontend install --frozen-lockfile
 pnpm --dir campus-sports-frontend build
 docker compose up -d
 docker compose logs -f app
 ```
 
-出现 `Started SportsApplication` 后打开[本机验收页面](http://localhost:8180/)，访客可以查看场地时段和[活动中心](http://localhost:8180/#/activities)。点击「立即预约」「我的预约」或右上角「登录」打开登录弹窗，内含三种角色的演示账号。仅限本地数据，不要将本配置用于公网部署。
+看到 `Started SportsApplication` 后按 `Ctrl+C` 退出日志，打开 **[http://localhost:8180/](http://localhost:8180/)**。首次运行会下载镜像和 Maven 依赖。Flyway 自动建表并写入演示场地，应用在空用户表中创建演示账号。
 
-本地默认使用模拟验证码。点「注册」并选择手机号或邮箱，完成验证码验证后一次性填写学生资料。真实发送需单独配置 SMTP 和短信网关。
+<details>
+<summary>本地开发、端口设置与重启</summary>
+
+| 目的 | 在仓库根目录执行 |
+| --- | --- |
+| 查看应用、MySQL 和 Redis 的状态 | `docker compose ps` |
+| 启动支持热更新的前端 | `pnpm --dir campus-sports-frontend dev` |
+| 更新 8180 上的前端页面 | `pnpm --dir campus-sports-frontend build` |
+| 修改 Java 代码后重启应用 | `docker compose restart app` |
+| 停止服务并保留 MySQL 数据卷 | `docker compose stop` |
+
+前端开发服务器默认把 `/api` 代理到 `127.0.0.1:8180`。如端口被占用，可在根目录的 `.env` 中设置 `SPORTS_PORT=8188`，重新执行 `docker compose up -d`，再访问 `http://localhost:8188/`。使用热更新时也要同步修改 [Vite 代理地址](campus-sports-frontend/vite.config.ts)。
+
+第一次升级到 Redis 版时，请用 `docker compose up -d` 创建新服务并重新登录。仅重启应用会保留有效会话。演示环境关闭了 Redis 持久化，重启 Redis 会清空会话、验证码和限流记录。
+
+</details>
+
+<a id="demo"></a>
+## 🎮 演示账号与体验路径
+
+点击右上角「登录」，选择体验账号即可自动填入。也可以选择「注册」，用手机号或邮箱验证后填写学生资料。
+
+| 身份 | 账号 | 密码 | 推荐体验 |
+| --- | --- | --- | --- |
+| 学生 | `student` | `Sport123` | [场地预约](http://localhost:8180/) · [我的预约](http://localhost:8180/#/orders) · [活动中心](http://localhost:8180/#/activities) |
+| 系统管理员 | `admin` | `Sport123` | [全校场地与订单](http://localhost:8180/#/admin) · [活动审核](http://localhost:8180/#/admin/activities) |
+| 场馆管理老师 | `manager` | `Sport123` | [查看东区羽毛球场及订单](http://localhost:8180/#/admin)，订单隐藏支付金额 |
+
+### 体验一次收费预约
+
+1. 以学生身份选择「综合馆羽毛球场」，选明天的空闲时段，时长选 1.5 小时。按演示单价 15 元/小时，本次应付 **22.50 元**。
+2. 提交后进入「我的预约」，点击「去支付」。先模拟失败，再模拟成功，观察预约从「待支付」变为「已预约」。
+3. 在开场至少 2 小时前取消，核对「已全额退款」和原始金额。切回场地页，可重新选择刚才的时段。
+
+### 体验一次活动审核
+
+用普通窗口登录学生账号，用无痕窗口登录管理员账号，避免两个角色共享会话。
+
+1. 学生打开[申报活动](http://localhost:8180/#/activities/new)，填写举办单位、地点、未来时间和人数上限，在「我的申报」查看进度。
+2. 管理员刷新「活动审核」，可填写原因驳回。学生可带回原资料修改后重新提交，旧审核记录保留。
+3. 管理员选择「通过并发布」。学生刷新活动广场，即可查看详情、报名或在活动开始前取消报名。
+
+**活动发布与场地预约分别办理。** 活动地点为文本，审核通过不会占用场地或产生费用。举办方仍需提前落实场地。
+
+<a id="architecture"></a>
+## 🏗️ 系统架构
+
+```mermaid
+flowchart TB
+    Browser["桌面与手机浏览器"] --> Web["Vue 3 · 学生端与管理后台"]
+    Web -->|HTTP /api| Security["Spring Security · 会话、CSRF 与角色校验"]
+    Security --> Accounts["注册与个人资料"]
+    Security --> Venues["场地与时段"]
+    Security --> Orders["预约、模拟支付与退款"]
+    Security --> Events["活动申报、审核与报名"]
+    Accounts --> DB[("MySQL 8.4")]
+    Venues --> DB
+    Orders --> DB
+    Events --> DB
+    Accounts -->|验证码与限流| Redis[("Redis 8")]
+    Security -->|Spring Session| Redis
+    Accounts -.->|可选| Delivery["邮件与短信网关"]
+    classDef surface fill:#e6ffe4,stroke:#076d0b,color:#003405
+    classDef core fill:#0b5c10,stroke:#076d0b,color:#f6fff6
+    class Browser,Web,Accounts,Venues,Orders,Events,Delivery surface
+    class Security,DB,Redis core
+```
+
+| 层次 | 技术选型 | 主要职责 |
+| --- | --- | --- |
+| 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Element Plus | 两端导航、登录弹窗、时段选择、订单与审核界面 |
+| 后端 | Java 17、Spring Boot 3、Spring Security、Maven | 身份认证、权限校验、事务和超时任务 |
+| 业务数据 | MySQL 8.4、MyBatis-Plus、JdbcTemplate、Flyway | 数据迁移、行锁、价格快照和订单记录 |
+| 会话与验证码 | Redis 8、Spring Data Redis、Lettuce、Spring Session、Lua | 跨实例共享会话、验证码单次消费、发送限流 |
+| 本地运行 | Docker Compose | 编排应用、MySQL 和 Redis，默认仅将 Web 服务绑定到本机 |
+
+<a id="design"></a>
+## ✨ 核心业务设计
+
+### 1. 同一时段只能预约一次
+
+学生可选今天至第 7 天的场地，每半小时一个起点，单次可选 60、90 或 120 分钟。同一学生不能在相同时段预约不同场地，同场地相邻预约的连续时长上限为 2 小时。
+
+提交时，后端在事务内**先锁学生记录，再锁场地记录**，重新校验开放时间、维护、报价和冲突。例如，已有 14:00–15:00 的有效预约时，14:30–15:30 会被拦截，15:00 开始的预约仍可按其他规则校验。
+
+[时段计算与冲突判断](campus-sports-backend/src/main/java/com/campus/sports/venue/VenueService.java) · [预约事务](campus-sports-backend/src/main/java/com/campus/sports/reservation/ReservationService.java)
+
+### 2. 预约、支付和退款分别记账
+
+```mermaid
+flowchart LR
+    Submit["提交预约"] -->|免费| Confirmed["已预约"]
+    Submit -->|收费| Pending["待支付"]
+    Pending -->|支付成功| Confirmed
+    Pending -->|支付失败，换单重试| Pending
+    Pending -->|到期| Expired["已超时"]
+    Pending -->|主动取消| Cancelled["已取消"]
+    Confirmed -->|至少提前 2 小时| Cancelled
+    Cancelled -->|已付款| Refund["全额模拟退款"]
+    classDef done fill:#e6ffe4,stroke:#076d0b,color:#003405
+    classDef closed fill:#eef1f0,stroke:#677d70,color:#243a2a
+    class Confirmed,Refund done
+    class Expired,Cancelled closed
+    style Pending fill:#fff2d9,stroke:#ab6a00,color:#734400
+    style Submit fill:#0b5c10,stroke:#076d0b,color:#f6fff6
+```
+
+- `reservation` 保存预约时段、场地名称和价格快照。免费预约无需支付单。
+- `payment_order` 记录每次支付尝试。失败后新建支付单，原截止时间不变。重复提交同一支付结果直接返回已有状态。
+- `refund_order` 保留退款金额和原因。已付预约取消后原始金额保留，方便核对收款与退款。
+
+付款截止时间取**提交后 10 分钟**和**开场时间**中的较早者。超时任务每轮结束 5 秒后再次扫描，查询空闲时段时也会排除已到期的占位。
+
+[数据库迁移](campus-sports-backend/src/main/resources/db/migration) · [模拟支付入口](campus-sports-backend/src/main/java/com/campus/sports/reservation/ReservationController.java)
+
+### 3. 活动审核与限额报名
+
+只有待审核的申报可以被处理，驳回须填写原因。报名和取消都先锁定对应的活动记录，再检查开始时间和名额。活动与学生的联合主键防止重复报名，取消后名额立即释放。
+
+[活动服务](campus-sports-backend/src/main/java/com/campus/sports/activity/ActivityService.java) · [审核界面](campus-sports-frontend/src/ActivityReview.vue)
+
+### 4. 账号验证与姓名保护
+
+新用户验证通过后一次性提交用户名、真实姓名、学号、学院和年级。保存后五项资料锁定。公开活动的负责人和学生自己的订单显示用户名。真实姓名仅在活动审核和授权范围内的预约管理中展示。
+
+注册验证码有效期 5 分钟，同一联系方式发送间隔 60 秒，连续输错 5 次后失效。同一来源 IP 在 10 分钟内最多发送 30 次。Redis Lua 脚本将校验、错误计数和成功删除放在一次操作中。
+
+[账号与资料](campus-sports-backend/src/main/java/com/campus/sports/user/Accounts.java) · [权限配置](campus-sports-backend/src/main/java/com/campus/sports/security/SecurityConfig.java) · [验证码脚本](campus-sports-backend/src/main/resources/redis)
+
+<a id="tests"></a>
+## 🧪 回归测试
+
+测试脚本会创建学生、订单和活动。建议使用独立 Compose 项目，保留 8180 的演示数据。以下命令适用于 Bash，前端需已构建。
+
+```bash
+SPORTS_PORT=8181 docker compose -p sports-check up -d
+docker compose -p sports-check logs -f app
+# 出现 Started SportsApplication 后按 Ctrl+C 退出日志
+
+SPORTS_URL=http://127.0.0.1:8181 node tests/signup.mjs
+SPORTS_URL=http://127.0.0.1:8181 node tests/demo.mjs
+SPORTS_URL=http://127.0.0.1:8181 node tests/activities.mjs
+node tests/redis-lua.mjs
+
+docker compose -p sports-check stop
+```
+
+| 测试入口 | 主要场景 |
+| --- | --- |
+| [signup.mjs](tests/signup.mjs) | 手机号和邮箱注册、验证码失效、资料续填与重复提交 |
+| [demo.mjs](tests/demo.mjs) | 同场竞争、跨场冲突、支付重试、重复支付、取消和退款 |
+| [activities.mjs](tests/activities.mjs) | 访客权限、审核、抢最后一个名额及取消报名 |
+| [redis-lua.mjs](tests/redis-lua.mjs) | 过期时间、投递失败清理、IP 滑动窗口 |
+| [redis.mjs](tests/redis.mjs) | 需额外启动第二个实例，按[双实例验证步骤](docs/验证码注册与资料保护.md#redis-配置与验证)检查会话共享和并发消费 |
+
+## 📁 项目结构
+
+```text
+campus-sports-reservation/
+├── campus-sports-backend/
+│   ├── pom.xml
+│   └── src/main/
+│       ├── java/com/campus/sports/    # 用户、权限、场地、预约、活动
+│       └── resources/                 # 配置、Flyway 迁移、Redis Lua 脚本
+├── campus-sports-frontend/
+│   ├── public/                        # 标志与场地示意图
+│   └── src/                           # Vue 页面、组件、路由、接口和样式
+├── docs/                              # 规划、方案、验收记录和截图
+├── tests/                             # 接口与 Redis 回归脚本
+└── compose.yaml                       # 本地服务编排
+```
+
+<a id="docs"></a>
+## 📚 项目文档与开发计划
+
+| 想了解的内容 | 入口 |
+| --- | --- |
+| 项目背景、角色和交付目标 | [项目规划书](docs/项目规划书.md) · [V1.1 需求基线](docs/V1.1/R-需求文档.md) |
+| 数据模型与开发阶段 | [数据库设计](docs/V1.1/01-数据库设计/D-设计方案.md) · [13 阶段路线图](docs/V1.1/P-实施计划.md) |
+| 预约、支付和活动验收 | [首轮验收](docs/首轮验收.md) · [活动中心与模块借鉴](docs/活动中心与模块借鉴.md) |
+| 真实验证码发送与 Redis 部署 | [验证码注册与资料保护](docs/验证码注册与资料保护.md) |
+| 全部文档 | [文档导航](docs/README.md) |
+
+规划中的维护通知、签到与爽约、预约评价、公告和运营统计仍待完善。当前尚未接入学校学籍系统和真实支付渠道。
+
+> [!WARNING]
+> 请勿将演示配置直接用于公网。真实部署前需关闭 `demo` 配置，使用独立数据库并更换默认凭据和 `OTP_HMAC_KEY`。联系方式验证只能确认收件能力，无法证明学生身份。
+
+## 📄 许可证
+
+本项目采用 [MIT License](LICENSE)。
