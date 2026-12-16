@@ -10,23 +10,23 @@
 
 ## 设计对象登记表
 
-均为规划新增。路径相对仓库根目录，阶段文档沿用以下简写。现有提交仅含许可证，尚无工程、命令、测试或旧数据迁移约定。
+路径相对仓库根目录，阶段文档沿用以下简写。后端按技术层分包，阶段草案中的业务路径以当前 [项目结构](../../README.md#structure) 为准。
 
 | 对象 | 类型和规划路径或符号 | 职责 |
 | --- | --- | --- |
 | B | 后端根目录 `campus-sports-backend/` | Spring Boot 3、MyBatis-Plus、测试和构建入口 |
-| J | Java 包 `B/src/main/java/com/campus/sports/` | common、security、user、role、category、venue、schedule、pricing、reservation、payment、refund、maintenance、review、notice、statistics |
+| J | Java 包 `B/src/main/java/com/campus/sports/` | common、config、controller、dto、entity、exception、mapper、security、service、utils、vo |
 | DB | MySQL 8 迁移目录 `B/src/main/resources/db/migration/` | 表、索引、外键和唯一约束，表名见 01 字典 |
 | F | 前端根目录 `campus-sports-frontend/` | Vue 3、TypeScript、Vite、Element Plus |
 | W | 前端源码 `F/src/` | api、router、layouts、stores、components、utils、assets、views/student、views/admin |
 | API | 接口说明 `docs/api/openapi.yaml` | 各阶段同步维护的请求、响应和错误样例 |
-| MOCK | 内部模拟渠道 `J/payment/` | 服务端生成与核实模拟结果，不出网 |
+| MOCK | 内部模拟渠道 `J/controller/MockPaymentController.java` | 服务端生成与核实模拟结果，不出网 |
 | Redis | Compose 服务 `redis` | Spring Data Redis 与 Lettuce 执行验证码、限流脚本，Spring Session 共享会话。预约占位和账务一致性由 MySQL 保障 |
 
 ## 跨端约定草案
 
 - **BR-01、BR-02**。W 由路由选择学生或后台布局，权限信息控制导航。J 先取得登录主体，再校验功能和目标资源，列表与统计在查询时限定范围。请求中的用户 ID 不能替代登录主体。
-- **BR-03 至 BR-10**。W 的页面通过 `W/api/` 调用 J。各模块按 Controller、Service、Mapper、Entity、DTO、VO 分层，控制器接收请求，服务决定权限和事务，映射层读写 DB。订单以服务端返回值重新渲染，倒计时与试算仅作提示。
+- **BR-03 至 BR-10**。W 的页面通过 `W/api/` 调用 J。根包下统一划分 Controller、Service、Mapper、Entity、DTO、VO 等层，控制器接收请求，服务决定权限和事务，映射层读写 DB。订单以服务端返回值重新渲染，倒计时与试算仅作提示。
 - **BR-11 至 BR-13**。学生页和管理页复用日期、金额和错误展示。手机上把宽表转换为可操作卡片，关键动作可触摸、可键盘到达。加载期间防重复提交，错误时保留筛选并允许重查。
 - **建议接口约定**。阶段路径如省略前缀均以 `/api` 开始。标识符以十进制字符串传输，金额为两位小数字符串，时间按校园本地时区 `Asia/Shanghai` 传带偏移的 ISO 8601，日期用 `YYYY-MM-DD`。成功查询或操作返回 200，新建返回 201。错误提供 `code` 和可读的 `message`，格式错误 400，未登录 401，无权 403，资源不存在 404，业务冲突 409。阶段细节以各 D 为草案，开发时由后端维护 API，前端类型及 mock 使用同一份样例。
 - **建议列表约定**。分页列表用 `page` 和 `size`，默认 1、20，响应含 `items` 和 `total`。订单按创建时间及 ID 倒序，时段按起点升序。未完成阶段没有历史客户端兼容负担。

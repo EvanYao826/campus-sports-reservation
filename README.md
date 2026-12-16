@@ -135,7 +135,7 @@ flowchart TB
 | --- | --- | --- |
 | 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Element Plus | 两端导航、登录弹窗、时段选择、订单与审核界面 |
 | 后端 | Java 17、Spring Boot 3、Spring Security、Maven | 身份认证、权限校验、事务和超时任务 |
-| 业务数据 | MySQL 8.4、MyBatis-Plus、JdbcTemplate、Flyway | 数据迁移、行锁、价格快照和订单记录 |
+| 业务数据 | MySQL 8.4、MyBatis-Plus、Flyway | 数据迁移、行锁、价格快照和订单记录 |
 | 会话与验证码 | Redis 8、Spring Data Redis、Lettuce、Spring Session、Lua | 跨实例共享会话、验证码单次消费、发送限流 |
 | 本地运行 | Docker Compose | 编排应用、MySQL 和 Redis，默认仅将 Web 服务绑定到本机 |
 
@@ -148,7 +148,7 @@ flowchart TB
 
 提交时，后端在事务内**先锁学生记录，再锁场地记录**，重新校验开放时间、维护、报价和冲突。例如，已有 14:00–15:00 的有效预约时，14:30–15:30 会被拦截，15:00 开始的预约仍可按其他规则校验。
 
-[时段计算与冲突判断](campus-sports-backend/src/main/java/com/campus/sports/venue/VenueService.java) · [预约事务](campus-sports-backend/src/main/java/com/campus/sports/reservation/ReservationService.java)
+[时段计算与冲突判断](campus-sports-backend/src/main/java/com/campus/sports/service/SlotCalculator.java) · [预约事务](campus-sports-backend/src/main/java/com/campus/sports/service/ReservationService.java)
 
 ### 2. 预约、支付和退款分别记账
 
@@ -176,13 +176,13 @@ flowchart LR
 
 付款截止时间取**提交后 10 分钟**和**开场时间**中的较早者。超时任务每轮结束 5 秒后再次扫描，查询空闲时段时也会排除已到期的占位。
 
-[数据库迁移](campus-sports-backend/src/main/resources/db/migration) · [模拟支付入口](campus-sports-backend/src/main/java/com/campus/sports/reservation/ReservationController.java)
+[数据库迁移](campus-sports-backend/src/main/resources/db/migration) · [模拟支付入口](campus-sports-backend/src/main/java/com/campus/sports/controller/MockPaymentController.java)
 
 ### 3. 活动审核与限额报名
 
 只有待审核的申报可以被处理，驳回须填写原因。报名和取消都先锁定对应的活动记录，再检查开始时间和名额。活动与学生的联合主键防止重复报名，取消后名额立即释放。
 
-[活动服务](campus-sports-backend/src/main/java/com/campus/sports/activity/ActivityService.java) · [审核界面](campus-sports-frontend/src/ActivityReview.vue)
+[活动服务](campus-sports-backend/src/main/java/com/campus/sports/service/ActivityService.java) · [审核界面](campus-sports-frontend/src/ActivityReview.vue)
 
 ### 4. 账号验证与姓名保护
 
@@ -190,12 +190,14 @@ flowchart LR
 
 注册验证码有效期 5 分钟，同一联系方式发送间隔 60 秒，连续输错 5 次后失效。同一来源 IP 在 10 分钟内最多发送 30 次。Redis Lua 脚本将校验、错误计数和成功删除放在一次操作中。
 
-[账号与资料](campus-sports-backend/src/main/java/com/campus/sports/user/Accounts.java) · [权限配置](campus-sports-backend/src/main/java/com/campus/sports/security/SecurityConfig.java) · [验证码脚本](campus-sports-backend/src/main/resources/redis)
+[账号与资料](campus-sports-backend/src/main/java/com/campus/sports/service/RegistrationService.java) · [权限配置](campus-sports-backend/src/main/java/com/campus/sports/config/SecurityConfig.java) · [验证码脚本](campus-sports-backend/src/main/resources/redis)
 
 <a id="tests"></a>
 ## 🧪 回归测试
 
-测试脚本会创建学生、订单和活动。建议使用独立 Compose 项目，保留 8180 的演示数据。以下命令适用于 Bash，前端需已构建。
+在项目根目录执行 `docker compose run --rm --no-deps app mvn -B -ntp test` 可运行[时段单元测试](campus-sports-backend/src/test/java/com/campus/sports/service/SlotCalculatorTest.java)，覆盖分段计价、缺失或重叠的价格规则、维护边界和连续预约上限。
+
+下列接口测试会创建学生、订单和活动。建议使用独立 Compose 项目，保留 8180 的演示数据。以下命令适用于 Bash，前端需已构建。
 
 ```bash
 SPORTS_PORT=8181 docker compose -p sports-check up -d
@@ -204,6 +206,7 @@ docker compose -p sports-check logs -f app
 
 SPORTS_URL=http://127.0.0.1:8181 node tests/signup.mjs
 SPORTS_URL=http://127.0.0.1:8181 node tests/demo.mjs
+SPORTS_URL=http://127.0.0.1:8181 node tests/expiry.mjs
 SPORTS_URL=http://127.0.0.1:8181 node tests/activities.mjs
 node tests/redis-lua.mjs
 
@@ -214,10 +217,12 @@ docker compose -p sports-check stop
 | --- | --- |
 | [signup.mjs](tests/signup.mjs) | 手机号和邮箱注册、验证码失效、资料续填与重复提交 |
 | [demo.mjs](tests/demo.mjs) | 同场竞争、跨场冲突、支付重试、重复支付、取消和退款 |
+| [expiry.mjs](tests/expiry.mjs) | 在 sports-check 内缩短测试订单期限，验证自动关单、时段释放与迟到支付 |
 | [activities.mjs](tests/activities.mjs) | 访客权限、审核、抢最后一个名额及取消报名 |
 | [redis-lua.mjs](tests/redis-lua.mjs) | 过期时间、投递失败清理、IP 滑动窗口 |
 | [redis.mjs](tests/redis.mjs) | 需额外启动第二个实例，按[双实例验证步骤](docs/验证码注册与资料保护.md#redis-配置与验证)检查会话共享和并发消费 |
 
+<a id="structure"></a>
 ## 📁 项目结构
 
 ```text
@@ -225,8 +230,20 @@ campus-sports-reservation/
 ├── campus-sports-backend/
 │   ├── pom.xml
 │   └── src/main/
-│       ├── java/com/campus/sports/    # 用户、权限、场地、预约、活动
-│       └── resources/                 # 配置、Flyway 迁移、Redis Lua 脚本
+│       ├── java/com/campus/sports/
+│       │   ├── common/                # 共享业务状态
+│       │   ├── config/                # 安全配置与演示数据初始化
+│       │   ├── controller/            # HTTP 接口
+│       │   ├── dto/                   # 请求参数
+│       │   ├── entity/                # 数据库实体
+│       │   ├── exception/             # 统一异常处理
+│       │   ├── mapper/                # MyBatis-Plus 数据访问接口
+│       │   ├── security/              # 会话过滤器
+│       │   ├── service/               # 业务规则、事务与超时处理
+│       │   ├── utils/                 # 校园时间、订单编号
+│       │   ├── vo/                    # 返回给前端的数据
+│       │   └── SportsApplication.java
+│       └── resources/                 # 配置、Mapper XML、Flyway 迁移、Redis Lua 脚本
 ├── campus-sports-frontend/
 │   ├── public/                        # 标志与场地示意图
 │   └── src/                           # Vue 页面、组件、路由、接口和样式
@@ -234,6 +251,8 @@ campus-sports-reservation/
 ├── tests/                             # 接口与 Redis 回归脚本
 └── compose.yaml                       # 本地服务编排
 ```
+
+后端按技术层组织，类名标明业务。以提交预约为例，[ReservationController](campus-sports-backend/src/main/java/com/campus/sports/controller/ReservationController.java) 接收请求，[ReservationService](campus-sports-backend/src/main/java/com/campus/sports/service/ReservationService.java) 在事务内锁定学生和场地、复核时段及价格，再调用 [ReservationMapper](campus-sports-backend/src/main/java/com/campus/sports/mapper/ReservationMapper.java) 写入订单。跨表查询的 SQL 放在 [resources/mapper](campus-sports-backend/src/main/resources/mapper)。
 
 <a id="docs"></a>
 ## 📚 项目文档与开发计划
