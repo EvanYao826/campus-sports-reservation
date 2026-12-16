@@ -1,4 +1,4 @@
-// Requires isolated demo mode. No external inboxes or phones are contacted.
+// 请在隔离的演示环境运行，不向真实邮箱和手机发送验证码。
 import assert from 'node:assert/strict'
 import {client} from './client.mjs'
 

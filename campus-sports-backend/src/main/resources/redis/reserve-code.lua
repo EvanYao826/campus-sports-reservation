@@ -1,5 +1,5 @@
--- KEYS: recipient cooldown, IP sliding window, previous challenge.
--- ARGV: unique delivery ID, cooldown seconds, window seconds, max sends.
+-- 键依次为接收方冷却记录、IP 滑动窗口和旧验证码记录。
+-- 参数依次为发送请求编号、冷却秒数、窗口秒数和发送上限。
 if redis.call('EXISTS', KEYS[1]) == 1 then return 1 end
 
 local clock = redis.call('TIME')

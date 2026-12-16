@@ -1,4 +1,4 @@
-// Two local app processes sharing the isolated sports-check database and Redis.
+// 两个本地应用实例共用测试环境的数据库与 Redis。
 import assert from 'node:assert/strict'
 import {client} from './client.mjs'
 

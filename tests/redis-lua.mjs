@@ -1,4 +1,4 @@
-// Run with the isolated sports-check Redis. Each test key has a unique prefix and short TTL.
+// 仅连接 sports-check 的 Redis，测试键使用独立前缀并自动过期。
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
@@ -40,7 +40,7 @@ assert.equal(consume('digest'),'0')
 assert.equal(redis('EXISTS',challenge),'0')
 assert.equal(reserve('blocked'),'1')
 
-// Use the Redis clock to simulate the exact sliding-window limit without sending messages.
+// 使用 Redis 时间模拟滑动窗口达到上限的场景，避免实际发送消息。
 const full=prefix+'window'
 const [sec,us]=redis('TIME').split('\n').map(Number)
 const now=sec*1000+Math.floor(us/1000)
