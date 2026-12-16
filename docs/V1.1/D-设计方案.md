@@ -21,7 +21,7 @@
 | W | 前端源码 `F/src/` | api、router、layouts、stores、components、utils、assets、views/student、views/admin |
 | API | 接口说明 `docs/api/openapi.yaml` | 各阶段同步维护的请求、响应和错误样例 |
 | MOCK | 内部模拟渠道 `J/payment/` | 服务端生成与核实模拟结果，不出网 |
-| Redis | 可选缓存服务 `Redis` | 保留选型，暂不引入占位或账务依赖 |
+| Redis | Compose 服务 `redis` | Spring Data Redis 与 Lettuce 执行验证码、限流脚本，Spring Session 共享会话。预约占位和账务一致性由 MySQL 保障 |
 
 ## 跨端约定草案
 
