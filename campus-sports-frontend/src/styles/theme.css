@@ -1,0 +1,133 @@
+:root {
+  --green-50: #e6ffe4;
+  --green-100: #c8ffc4;
+  --green-200: #95ff90;
+  --green-300: #55ff50;
+  --green-400: #04ff00;
+  --green-500: #00e600;
+  --green-600: #00b804;
+  --green-700: #008b05;
+  --green-800: #076d0b;
+  --green-900: #0b5c10;
+  --green-950: #003405;
+  --el-color-primary: var(--green-800);
+  --el-color-success: var(--green-800);
+  --el-color-warning: #8b4d00;
+  --el-color-error: #a62c23;
+  --el-color-primary-dark-2: var(--green-900);
+  --el-color-primary-light-3: var(--green-600);
+  --el-color-primary-light-5: var(--green-300);
+  --el-color-primary-light-7: var(--green-200);
+  --el-color-primary-light-8: var(--green-100);
+  --el-color-primary-light-9: var(--green-50);
+  --el-font-family: inherit;
+  --el-overlay-color-lighter: #001a10a6;
+  --text: #f6fff6;
+  --muted: #bed2c5;
+  --line: #c8ffc428;
+  --panel: linear-gradient(132deg, #103625ec, #0a241af2);
+  --accent: var(--green-200);
+  --shadow: 0 14px 34px #00130929;
+  --header-height: 70px;
+  --font: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  color: var(--text);
+  background: #051f13;
+  font: 15px var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+#app { isolation: isolate; min-height: 100dvh; }
+button, input, select { font: inherit; color: inherit; }
+button, a {
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  transition: background .18s, color .18s, border-color .18s, box-shadow .18s;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: none;
+  border: 0;
+  padding: 0;
+  white-space: nowrap;
+  font-weight: 500;
+}
+button:disabled { cursor: not-allowed; opacity: .55; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+svg { flex: none; }
+h1, h2, h3, h4, p { margin: 0; }
+h2 { font-size: 25px; }
+h3 { font-size: 18px; }
+p { color: var(--muted); line-height: 1.65; }
+small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.primary, .outline {
+  padding: 0 20px;
+  border-radius: 10px;
+  height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.primary {
+  background: linear-gradient(108deg, var(--green-300), var(--green-500));
+  color: #022b0a;
+  box-shadow: 0 6px 18px #04ff0017;
+}
+.primary:hover:not(:disabled) { background: var(--green-200); }
+.outline { border: 1px solid var(--line); background: #c8ffc409; }
+.outline:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+
+/* Soft floodlights and faint lane markings stay behind all app content. */
+.ambient {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 62% 80% at 6% 32%, #0b5c10a1, transparent 80%),
+    radial-gradient(ellipse 55% 82% at 89% 51%, #076d0b7a, transparent 78%),
+    radial-gradient(ellipse 70% 65% at 52% 115%, #0e5030, transparent),
+    linear-gradient(128deg, #031d12, #0a311e 46%, #031b11);
+}
+.ambient::before, .ambient::after { content: ""; position: absolute; }
+.ambient::before {
+  inset: 0;
+  background: repeating-linear-gradient(123deg, transparent 0 132px, #c8ffc409 133px 134px);
+}
+.ambient::after {
+  width: 70vw;
+  height: 47vw;
+  left: 60%;
+  top: 71%;
+  border-radius: 50%;
+  border: 1px solid #c8ffc415;
+  box-shadow: 0 0 0 17px #062916, 0 0 0 18px #c8ffc415, 0 0 0 36px #062916, 0 0 0 37px #c8ffc415;
+  opacity: .5;
+  transform: rotate(-34deg);
+}
+.ambient span {
+  position: absolute;
+  border: 1px solid #c8ffc442;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  width: 24px;
+  background: radial-gradient(circle at 26% 25%, #e6ffe45c, #95ff9014 32%, transparent 70%);
+  box-shadow: inset 1px 1px 6px #c8ffc42b;
+}
+.ambient span:nth-child(1) { left: 3%; top: 17%; width: 32px; }
+.ambient span:nth-child(2) { left: 1%; top: 58%; width: 15px; }
+.ambient span:nth-child(3) { left: 8%; top: 95%; width: 18px; }
+.ambient span:nth-child(4) { right: 5%; top: 24%; width: 14px; }
+.ambient span:nth-child(5) { right: 1%; top: 44%; width: 30px; }
+.ambient span:nth-child(6) { right: 3%; top: 85%; width: 21px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ambient span { animation: drift 7s ease-in-out alternate infinite; }
+  .ambient span:nth-child(even) { animation-delay: -4s; }
+  @keyframes drift { to { transform: translateY(-22px); } }
+}
+@media (max-width: 740px) {
+  .ambient span { display: none; }
+}

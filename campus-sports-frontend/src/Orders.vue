@@ -56,8 +56,11 @@ async function submit(success=true){
 }
 </script>
 <template>
-  <div class="heading"><h2>我的预约</h2><button class="outline" @click="load" :disabled="loading"><RefreshCw :size="16"/>刷新</button></div>
-  <div class="categories"><button v-for="t in ['全部','待支付','已预约','已取消','已超时']" :key="t" :class="{active:tab===t}" @click="tab=t">{{t}}</button></div>
+  <div class="heading">
+    <div><div class="eyebrow">MY BOOKINGS</div><h1>我的预约</h1></div>
+    <button class="outline" @click="load" :disabled="loading"><RefreshCw :size="16"/>刷新</button>
+  </div>
+  <div class="categories" role="group" aria-label="预约状态"><button v-for="t in ['全部','待支付','已预约','已取消','已超时']" :key="t" :class="{active:tab===t}" :aria-pressed="tab===t" @click="tab=t">{{t}}</button></div>
   <div v-if="!visible.length" class="empty"><Ticket :size="36"/>{{failed?'加载失败，请刷新':loading?'正在查询…':'暂无相关预约'}}<RouterLink to="/">去选场地 →</RouterLink></div>
   <article class="row" v-for="o in visible" :key="o.reservationNo">
     <img :src="'/images/'+o.image+'.webp'" alt="">
