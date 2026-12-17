@@ -48,7 +48,7 @@ async function toggle(v:Venue){
   <ActivityReview v-if="route.meta.admin"/>
   <section v-else class="admin-content">
     <div class="heading">
-      <div><div class="eyebrow">{{tab==='场地管理'?'VENUES':'RESERVATIONS'}}</div><h1>{{tab}}</h1></div>
+      <h1>{{tab}}</h1>
       <button class="outline" :disabled="busy" @click="load"><RefreshCw :size="16"/>刷新</button>
     </div>
     <div class="admin-list">
