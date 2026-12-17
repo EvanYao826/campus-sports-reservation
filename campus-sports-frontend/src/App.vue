@@ -30,9 +30,6 @@ async function logout() {
 </script>
 
 <template>
-  <div v-if="!adminPage" class="ambient" aria-hidden="true">
-    <span v-for="n in 6" :key="n"></span>
-  </div>
   <header class="topbar" :class="{ 'admin-bar': adminPage }"><div class="wrap header">
     <RouterLink class="brand" to="/"><img src="/mark.svg" alt="">跃动校园</RouterLink>
     <nav aria-label="主导航">
@@ -40,7 +37,6 @@ async function logout() {
       <RouterLink v-if="!session.staff" to="/activities" :class="{current: route.path==='/activities/new'}">活动中心</RouterLink>
       <RouterLink v-if="session.staff" to="/admin" :class="{current: adminPage}">管理后台</RouterLink>
       <RouterLink v-else to="/orders">我的预约</RouterLink>
-      <button @click="rules=true">预约须知</button>
     </nav>
     <div class="account" @keydown.esc="menu=false">
       <template v-if="session.user">
