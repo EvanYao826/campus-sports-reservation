@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElDialog, ElMessage } from 'element-plus'
-import { Search, MapPin, Clock3, ArrowUpRight, ArrowRight, LayoutGrid, ChevronDown, CalendarDays, Check, SlidersHorizontal, House, Sun } from 'lucide-vue-next'
+import { Search, MapPin, Clock3, BookOpen, ChevronRight, LayoutGrid, ChevronDown, CalendarDays, Check, SlidersHorizontal, House, Sun } from 'lucide-vue-next'
 import { api, useSession, fail, hour, yuan, localTime, type Venue, type Slot } from './api'
 import Activities from './Activities.vue'
 defineEmits(['rules'])
@@ -83,14 +83,11 @@ async function reserve(){
 </script>
 <template>
   <section class="hero">
-    <div class="eyebrow">CAMPUS SPORTS</div>
-    <h1>今天，去哪儿<em>运动？</em></h1>
-    <p>可预约今天至未来 7 天的场地，每次 1–2 小时。</p>
-    <button @click="$emit('rules')">查看预约须知 <ArrowRight :size="16"/></button>
+    <h1>校园场地预约</h1>
+    <p>可提前 7 天预约，每次 1–2 小时</p>
+    <button @click="$emit('rules')"><BookOpen :size="16"/>查看预约须知 <ChevronRight :size="15"/></button>
   </section>
-  <div class="section-title">
-    <h2>探索场地</h2><small v-if="today" aria-live="polite">共 {{filtered.length}} 个场地</small>
-  </div>
+  <span v-if="today" class="sr-only" aria-live="polite">共 {{filtered.length}} 个场地</span>
   <div class="toolbar">
     <div class="categories" role="group" aria-label="运动类型">
       <button v-for="sport in ['全部', ...new Set(venues.map(v=>v.sport))]" :key="sport" :class="{active:category===sport}" :aria-pressed="category===sport" @click="category=sport">
@@ -108,7 +105,7 @@ async function reserve(){
       <label class="select"><SlidersHorizontal :size="16"/><select aria-label="价格" v-model="fee"><option>全部价格</option><option>免费</option><option>收费</option></select><ChevronDown :size="15"/></label>
     </div>
   </div>
-  <div class="grid">
+  <div class="grid venues">
     <article v-for="v in filtered" :key="v.id" class="venue">
       <button class="photo" @click="choose(v)" :aria-label="'查看'+v.name">
         <img :src="'/images/'+v.image+'.webp'" :alt="v.name">
@@ -118,10 +115,10 @@ async function reserve(){
         <h3>{{v.name}}</h3>
         <p><MapPin :size="15"/>{{v.location}}</p>
         <p><Clock3 :size="15"/>{{v.opens.slice(0,5)}} – {{v.closes.slice(0,5)}}
-          <button v-if="!session.user && v.status==='OPEN'" class="browse-slots" @click="choose(v)">查看时段</button>
+          <button v-if="!session.user && v.status==='OPEN'" class="browse-slots" @click="choose(v)">查看时段<ChevronRight :size="13"/></button>
         </p>
         <div class="bottom"><b>{{yuan(v.price)}}<small v-if="v.price"> / 小时</small></b>
-          <button :disabled="v.status!=='OPEN'" @click="startBooking(v)">{{v.status!=='OPEN'?'暂停预约':session.staff?'管理场地':'立即预约'}}<ArrowUpRight v-if="v.status==='OPEN'" :size="16"/></button>
+          <button class="primary" :disabled="v.status!=='OPEN'" @click="startBooking(v)">{{v.status!=='OPEN'?'暂停预约':session.staff?'管理场地':'立即预约'}}</button>
         </div>
       </div>
     </article>
