@@ -22,7 +22,8 @@ public class AccountService implements UserDetailsService {
         MemberVO member = resolve(account);
         if (member == null) throw new UsernameNotFoundException("账号不可用");
         String name = member.username() == null ? login : member.username();
-        return User.withUsername(name).password(account.password).roles(member.role()).build();
+        return User.withUsername(name).password(account.password)
+                .authorities("ROLE_" + member.role(), "REV_" + account.authVersion).build();
     }
 
     public MemberVO current(Principal principal) {

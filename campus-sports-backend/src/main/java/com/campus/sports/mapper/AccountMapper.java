@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.*;
 @Mapper
 public interface AccountMapper extends BaseMapper<Account> {
     @Select("""
-            SELECT id, username, password, status FROM sys_user
+            SELECT id, username, password, status, auth_version FROM sys_user
             WHERE username = #{login} OR contact = #{login}
             """)
     Account findByLogin(String login);
@@ -18,6 +18,12 @@ public interface AccountMapper extends BaseMapper<Account> {
             WHERE ur.user_id = #{id}
             """)
     String role(long id);
+
+    @Select("""
+            SELECT auth_version FROM sys_user WHERE (username = #{login} OR contact = #{login})
+            AND status IN ('ACTIVE', 'INCOMPLETE')
+            """)
+    Long sessionVersion(String login);
 
     @Select("SELECT id FROM sys_user WHERE id = #{id} AND status = 'ACTIVE' FOR UPDATE")
     Long lockActive(long id);

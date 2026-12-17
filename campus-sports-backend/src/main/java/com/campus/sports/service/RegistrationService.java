@@ -4,8 +4,8 @@ import com.campus.sports.dto.ProfileRequest;
 import com.campus.sports.dto.RegistrationRequest;
 import com.campus.sports.entity.Account;
 import com.campus.sports.mapper.AccountMapper;
+import com.campus.sports.utils.AccountRules;
 import com.campus.sports.vo.CodeReceiptVO;
-import java.nio.charset.StandardCharsets;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -37,10 +37,7 @@ public class RegistrationService {
     public void register(RegistrationRequest input, String sessionId) {
         String contact = VerificationCodeService.normalize(input.contact());
         String password = input.password();
-        if (password == null || password.isBlank() || password.length() < 8
-                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(BAD_REQUEST, "密码至少 8 位且不超过 72 字节");
-        }
+        AccountRules.checkPassword(password);
         codes.consume(contact, sessionId, input.code());
         Account account = new Account();
         account.contact = contact;
@@ -71,12 +68,9 @@ public class RegistrationService {
     }
 
     private ProfileRequest validate(ProfileRequest input) {
-        String username = field(input.username(), 24, "用户名");
+        String username = AccountRules.username(input.username());
         String realName = field(input.realName(), 32, "真实姓名");
         String studentNo = field(input.studentNo(), 24, "学号");
-        if (!username.matches("[a-zA-Z0-9_一-龥]{2,24}") || username.matches("[0-9]+")) {
-            throw new ResponseStatusException(BAD_REQUEST, "用户名为 2–24 位中文、字母、数字或下划线，不能为纯数字");
-        }
         if (username.equalsIgnoreCase(realName)) {
             throw new ResponseStatusException(BAD_REQUEST, "请使用与真实姓名不同的公开用户名");
         }

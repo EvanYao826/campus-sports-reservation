@@ -15,5 +15,6 @@ public class Account {
     public String realName;
     public String studentNo;
     public String status;
+    public Long authVersion;
     public LocalDateTime profileCompletedAt;
 }

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ElMessage } from 'element-plus'
 
-interface User { id: number; username: string; role: 'STUDENT' | 'ADMIN' | 'VENUE_MANAGER' }
+interface User { id: string; username: string; role: 'STUDENT' | 'ADMIN' | 'VENUE_MANAGER' }
 interface SessionData { user: User | null; csrf: string; profileRequired: boolean; demoCodes: boolean }
 export interface Venue {
   id: number; name: string; location: string; sport: string; image: string; indoor: boolean
