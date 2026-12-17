@@ -40,9 +40,9 @@
 | :---: | :---: |
 | [![活动广场，展示举办单位、负责人、时间地点与报名人数](docs/screenshots/activities.jpg)](docs/screenshots/activities.jpg) | [![系统管理员查看场地开放状态、开放时间和收费标准](docs/screenshots/admin.jpg)](docs/screenshots/admin.jpg) |
 
-| 手机端 · 选择时段 | 手机端 · 模拟支付 | 手机端 · 活动报名 |
-| :---: | :---: | :---: |
-| [![选择羽毛球场和 1.5 小时的预约时段](docs/screenshots/booking.jpg)](docs/screenshots/booking.jpg) | [![模拟支付弹窗，展示金额、付款倒计时和成功失败选项](docs/screenshots/payment.jpg)](docs/screenshots/payment.jpg) | [![篮球交流赛详情、报名人数和报名入口](docs/screenshots/event.jpg)](docs/screenshots/event.jpg) |
+| 手机端 · 选择场地 | 手机端 · 选择时段 | 手机端 · 模拟支付 | 手机端 · 活动报名 |
+| :---: | :---: | :---: | :---: |
+| [![手机端场地列表](docs/screenshots/mobile.jpg)](docs/screenshots/mobile.jpg) | [![选择羽毛球场和 1.5 小时的预约时段](docs/screenshots/booking.jpg)](docs/screenshots/booking.jpg) | [![模拟支付弹窗，展示金额、付款倒计时和成功失败选项](docs/screenshots/payment.jpg)](docs/screenshots/payment.jpg) | [![篮球交流赛详情、报名人数和报名入口](docs/screenshots/event.jpg)](docs/screenshots/event.jpg) |
 
 截图来自本地运行的应用，手机端使用 Chromium 触摸视口。点击图片可查看原图。[场地示意图来源](docs/场地示意图.md)
 
