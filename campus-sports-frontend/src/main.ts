@@ -23,6 +23,11 @@ const router = createRouter({
     { path: '/activities', component: Activities },
     { path: '/activities/new', component: () => import('./ActivityForm.vue'), meta: {student: true} },
     { path: '/admin', component: Admin, meta: {staff: true} },
+    { path: '/admin/dashboard', component: Admin, meta: {staff: true} },
+    { path: '/admin/orders', component: Admin, meta: {staff: true} },
+    { path: '/admin/students', component: Admin, meta: {staff: true, admin: true} },
+    { path: '/admin/staff', component: Admin, meta: {staff: true, admin: true} },
+    { path: '/admin/roles', component: Admin, meta: {staff: true, admin: true} },
     { path: '/admin/activities', component: Admin, meta: {staff: true, admin: true} },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ],
