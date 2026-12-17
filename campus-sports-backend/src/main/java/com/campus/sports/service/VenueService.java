@@ -16,8 +16,10 @@ import static org.springframework.http.HttpStatus.*;
 public class VenueService {
     private static final Set<Integer> DURATIONS = Set.of(60, 90, 120);
     private final VenueMapper venues;
+    private final RoleService roles;
 
-    public VenueService(VenueMapper venues) {
+    public VenueService(VenueMapper venues, RoleService roles) {
+        this.roles = roles;
         this.venues = venues;
     }
 
@@ -27,7 +29,7 @@ public class VenueService {
     }
 
     public List<VenueVO> managed(MemberVO actor) {
-        if (!actor.manager() && !actor.admin()) throw new ResponseStatusException(FORBIDDEN, "无场地管理权限");
+        roles.require(actor, "VENUE_VIEW");
         return list(now().toLocalDate(), null, actor.manager() ? actor.id() : null);
     }
 
@@ -36,9 +38,10 @@ public class VenueService {
     }
 
     public void changeOpening(MemberVO actor, long id, Boolean open) {
-        if (!actor.admin()) throw new ResponseStatusException(FORBIDDEN, "仅系统管理员可更改场地开放状态");
+        roles.require(actor, "VENUE_OPEN");
         if (open == null) throw new ResponseStatusException(BAD_REQUEST, "请指定场地开放状态");
-        if (venues.changeStatus(id, open ? "OPEN" : "CLOSED") != 1) {
+        if (venues.changeStatus(id, open ? "OPEN" : "CLOSED", actor.manager() ? actor.id() : null) != 1) {
+            if (actor.manager()) throw new ResponseStatusException(FORBIDDEN, "未获授权管理该场地");
             throw new ResponseStatusException(NOT_FOUND, "场地不存在");
         }
     }

@@ -27,9 +27,11 @@ public class ReservationService {
     private final VenueMapper venueMapper;
     private final VenueService venues;
     private final PaymentService payments;
+    private final RoleService roles;
 
     public ReservationService(ReservationMapper reservations, AccountMapper accounts, VenueMapper venueMapper,
-                              VenueService venues, PaymentService payments) {
+                              VenueService venues, PaymentService payments, RoleService roles) {
+        this.roles = roles;
         this.reservations = reservations;
         this.accounts = accounts;
         this.venueMapper = venueMapper;
@@ -75,6 +77,7 @@ public class ReservationService {
     }
 
     public List<ReservationVO> orders(MemberVO actor) {
-        return reservations.orders(actor.id(), actor.role());
+        boolean finance = actor.student() || roles.require(actor, "ORDER_VIEW").contains("FINANCE_VIEW");
+        return reservations.orders(actor.id(), actor.role(), finance);
     }
 }

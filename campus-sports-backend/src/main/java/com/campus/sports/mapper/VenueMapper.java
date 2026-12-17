@@ -13,8 +13,12 @@ public interface VenueMapper {
     @Select("SELECT id FROM venue WHERE id = #{id} FOR UPDATE")
     Long lock(long id);
 
-    @Update("UPDATE venue SET status = #{status} WHERE id = #{id}")
-    int changeStatus(@Param("id") long id, @Param("status") String status);
+    @Update("""
+            UPDATE venue SET status = #{status} WHERE id = #{id}
+              AND (#{manager} IS NULL OR EXISTS
+                (SELECT 1 FROM venue_manager m WHERE m.user_id = #{manager} AND m.venue_id = #{id}))
+            """)
+    int changeStatus(@Param("id") long id, @Param("status") String status, @Param("manager") Long manager);
 
     List<VenueVO> list(@Param("day") LocalDate day, @Param("weekday") int weekday,
                          @Param("venue") Long venue, @Param("manager") Long manager);

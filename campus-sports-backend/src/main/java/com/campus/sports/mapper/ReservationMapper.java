@@ -9,7 +9,7 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface ReservationMapper extends BaseMapper<Reservation> {
-    List<ReservationVO> orders(@Param("user") long user, @Param("role") String role);
+    List<ReservationVO> orders(@Param("user") long user, @Param("role") String role, @Param("finance") boolean finance);
 
     @Select("""
             SELECT id, status, amount, start_time, expire_time FROM reservation
