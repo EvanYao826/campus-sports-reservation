@@ -15,8 +15,9 @@ export interface Activity extends Proposal {
 const images: Record<string,string> = { 篮球:'basketball', 羽毛球:'badminton', 网球:'tennis', 乒乓球:'pingpong' }
 export const cover = (sport: string) => '/images/' + (images[sport] || 'campus') + '.webp'
 export const stamp = (s: string) => s.slice(0,16).replace('T',' ')
-export function schedule(a: Activity) {
-  return stamp(a.startTime) + ' – ' + (a.startTime.slice(0,10) === a.endTime.slice(0,10) ? hour(a.endTime) : stamp(a.endTime))
+export function schedule(a: Activity, includeDate = true) {
+  const start = includeDate ? stamp(a.startTime) : hour(a.startTime)
+  return start + ' – ' + (a.startTime.slice(0,10) === a.endTime.slice(0,10) ? hour(a.endTime) : stamp(a.endTime))
 }
 export function useActivityClock() {
   const session = useSession()

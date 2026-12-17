@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElDialog, ElMessage } from 'element-plus'
-import { ArrowRight, CalendarDays, MapPin, Plus, School, Search, UserRound, UsersRound } from 'lucide-vue-next'
+import { ArrowRight, CalendarDays, ChevronRight, Clock3, MapPin, Plus, School, Search, UserRound, UsersRound } from 'lucide-vue-next'
 import { api, fail, useSession } from './api'
 import { type Activity, cover, schedule, useActivityClock, reviewLabels } from './activity'
 import ActivityInfo from './ActivityInfo.vue'
@@ -66,7 +66,7 @@ async function register(item: Activity) {
     </div>
     <template v-else>
       <div class="heading">
-        <div><div class="eyebrow">CAMPUS EVENTS</div><h1>活动中心</h1></div>
+        <h1>活动中心</h1>
         <RouterLink class="primary" to="/activities/new"><Plus :size="17"/>申报活动</RouterLink>
       </div>
       <div class="toolbar">
@@ -84,6 +84,16 @@ async function register(item: Activity) {
       <button v-if="search" @click="search=''">清空搜索</button>
       <RouterLink v-else-if="scope==='joined'" to="/activities">去活动广场</RouterLink>
       <RouterLink v-else to="/activities/new">申报活动</RouterLink>
+    </div>
+    <div v-else-if="preview" class="agenda">
+      <button v-for="a in visible" :key="a.id" class="event" @click="open(a)">
+        <time :datetime="a.startTime">{{Number(a.startTime.slice(5,7))}}月{{Number(a.startTime.slice(8,10))}}日</time>
+        <strong>{{a.title}}</strong>
+        <small><Clock3 :size="15"/>{{schedule(a, false)}}</small>
+        <small><MapPin :size="15"/>{{a.location}}</small>
+        <span>{{state(a)}}</span>
+        <ChevronRight :size="17"/>
+      </button>
     </div>
     <div v-else class="grid event-grid">
       <article v-for="a in visible" :key="a.id" class="venue event">

@@ -41,7 +41,7 @@ async function review(decision:'APPROVED'|'REJECTED'){
 <template>
   <section class="admin-content">
     <div class="heading">
-      <div><div class="eyebrow">CAMPUS EVENTS</div><h1>活动审核</h1></div>
+      <h1>活动审核</h1>
       <button class="outline" :disabled="busy" @click="load"><RefreshCw :size="16"/>刷新</button>
     </div>
     <div class="review-filters">
