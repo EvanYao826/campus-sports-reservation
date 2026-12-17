@@ -24,7 +24,7 @@
 
 - **场地预约**支持篮球、羽毛球、网球和乒乓球。免费场地提交即确认，收费场地先保留时段，支付成功后确认。
 - **活动中心**支持学生申报、管理员审核、驳回修改、限额报名和取消报名。首页展示最近三项尚未开始的活动。
-- **管理后台**按角色和负责场地限制数据范围。系统管理员可暂停新预约、审核活动，场馆管理老师可查看负责场地及相关订单。
+- **管理后台**按角色和负责场地限制数据范围。系统管理员可管理账号、授权场地、配置场馆管理员权限及审核活动。场馆管理员默认只读负责场地及相关订单。
 
 > [!NOTE]
 > 当前为本地演示版。场地和活动均为示例数据，支付与退款不涉及真实资金。验证码默认在注册弹窗内模拟展示，真实投递需另行配置。
@@ -88,8 +88,8 @@ docker compose logs -f app
 | 身份 | 账号 | 密码 | 推荐体验 |
 | --- | --- | --- | --- |
 | 学生 | `student` | `Sport123` | [场地预约](http://localhost:8180/) · [我的预约](http://localhost:8180/#/orders) · [活动中心](http://localhost:8180/#/activities) |
-| 系统管理员 | `admin` | `Sport123` | [全校场地与订单](http://localhost:8180/#/admin) · [活动审核](http://localhost:8180/#/admin/activities) |
-| 场馆管理老师 | `manager` | `Sport123` | [查看东区羽毛球场及订单](http://localhost:8180/#/admin)，订单隐藏支付金额 |
+| 系统管理员 | `admin` | `Sport123` | [工作台](http://localhost:8180/#/admin/dashboard) · [账号与授权](docs/第一批后台验收.md) · [活动审核](http://localhost:8180/#/admin/activities) |
+| 场馆管理老师 | `manager` | `Sport123` | [查看东区羽毛球场及订单](http://localhost:8180/#/admin)，默认隐藏支付金额 |
 
 ### 体验一次收费预约
 
@@ -208,6 +208,7 @@ SPORTS_URL=http://127.0.0.1:8181 node tests/signup.mjs
 SPORTS_URL=http://127.0.0.1:8181 node tests/demo.mjs
 SPORTS_URL=http://127.0.0.1:8181 node tests/expiry.mjs
 SPORTS_URL=http://127.0.0.1:8181 node tests/activities.mjs
+SPORTS_URL=http://127.0.0.1:8181 node tests/admin.mjs
 node tests/redis-lua.mjs
 
 docker compose -p sports-check stop
@@ -217,6 +218,7 @@ docker compose -p sports-check stop
 | --- | --- |
 | [signup.mjs](tests/signup.mjs) | 手机号和邮箱注册、验证码失效、资料续填与重复提交 |
 | [demo.mjs](tests/demo.mjs) | 同场竞争、跨场冲突、支付重试、重复支付、取消和退款 |
+| [admin.mjs](tests/admin.mjs) | 工作台范围、账号启停、权限撤销、场地隔离及会话失效，临时调整并还原场馆管理员权限 |
 | [expiry.mjs](tests/expiry.mjs) | 在 sports-check 内缩短测试订单期限，验证自动关单、时段释放与迟到支付 |
 | [activities.mjs](tests/activities.mjs) | 访客权限、审核、抢最后一个名额及取消报名 |
 | [redis-lua.mjs](tests/redis-lua.mjs) | 过期时间、投递失败清理、IP 滑动窗口 |
