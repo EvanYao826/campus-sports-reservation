@@ -57,7 +57,7 @@ async function submit(success=true){
 </script>
 <template>
   <div class="heading">
-    <div><div class="eyebrow">MY BOOKINGS</div><h1>我的预约</h1></div>
+    <h1>我的预约</h1>
     <button class="outline" @click="load" :disabled="loading"><RefreshCw :size="16"/>刷新</button>
   </div>
   <div class="categories" role="group" aria-label="预约状态"><button v-for="t in ['全部','待支付','已预约','已取消','已超时']" :key="t" :class="{active:tab===t}" :aria-pressed="tab===t" @click="tab=t">{{t}}</button></div>
