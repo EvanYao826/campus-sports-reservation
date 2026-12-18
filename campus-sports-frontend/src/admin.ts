@@ -1,5 +1,5 @@
 export type Role = 'ADMIN' | 'VENUE_MANAGER' | 'STUDENT'
-export type Permission = 'VENUE_VIEW' | 'ORDER_VIEW' | 'VENUE_OPEN' | 'FINANCE_VIEW'
+export type Permission = 'VENUE_VIEW' | 'ORDER_VIEW' | 'VENUE_OPEN' | 'VENUE_MANAGE' | 'VENUE_PRICE' | 'VENUE_SCHEDULE' | 'FINANCE_VIEW'
   | 'USER_MANAGE' | 'ROLE_MANAGE' | 'ACTIVITY_REVIEW' | 'BOOKING' | 'ACTIVITY_JOIN'
 
 export interface Overview {

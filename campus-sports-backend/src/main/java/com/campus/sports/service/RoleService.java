@@ -5,6 +5,7 @@ import com.campus.sports.vo.AccessOptionsVO;
 import com.campus.sports.vo.MemberVO;
 import com.campus.sports.vo.RoleVO;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,7 +58,8 @@ public class RoleService {
                 || codes.stream().distinct().count() != codes.size()) {
             throw new ResponseStatusException(BAD_REQUEST, "请核对权限列表");
         }
-        if ((codes.contains("VENUE_OPEN") && !codes.contains("VENUE_VIEW"))
+        var venueChanges = Set.of("VENUE_OPEN", "VENUE_SCHEDULE", "VENUE_PRICE");
+        if ((!codes.contains("VENUE_VIEW") && codes.stream().anyMatch(venueChanges::contains))
                 || (codes.contains("FINANCE_VIEW") && !codes.contains("ORDER_VIEW"))) {
             throw new ResponseStatusException(BAD_REQUEST, "请同时授予相应的查看权限");
         }

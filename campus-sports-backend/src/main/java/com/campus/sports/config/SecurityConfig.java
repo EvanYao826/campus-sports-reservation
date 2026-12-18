@@ -25,7 +25,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/code", "/api/auth/register").anonymous()
                 .requestMatchers("/api/auth/session", "/api/venues", "/api/venues/*/availability").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/activities", "/api/activities/{id}").permitAll()
-                .requestMatchers("/api/admin/activities/**", "/api/admin/users/**", "/api/admin/roles/**").hasRole("ADMIN")
+                .requestMatchers("/api/admin/categories/**", "/api/admin/activities/**", "/api/admin/users/**", "/api/admin/roles/**").hasRole("ADMIN")
                 .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "VENUE_MANAGER")
                 .requestMatchers("/api/**").hasRole("STUDENT")
                 .anyRequest().permitAll())
