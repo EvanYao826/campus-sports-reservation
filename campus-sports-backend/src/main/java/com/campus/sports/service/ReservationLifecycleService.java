@@ -1,9 +1,13 @@
 package com.campus.sports.service;
 
 import com.campus.sports.common.ReservationStatus;
+import com.campus.sports.dto.AdminCancellation;
 import com.campus.sports.entity.Reservation;
 import com.campus.sports.mapper.PaymentMapper;
 import com.campus.sports.mapper.ReservationMapper;
+import com.campus.sports.vo.MemberVO;
+import java.time.LocalDateTime;
+import org.springframework.core.env.Environment;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -18,17 +22,25 @@ public class ReservationLifecycleService {
     private final ReservationMapper reservations;
     private final PaymentMapper payments;
     private final RefundService refunds;
+    private final RoleService roles;
+    private final boolean demo;
 
-    public ReservationLifecycleService(ReservationMapper reservations, PaymentMapper payments, RefundService refunds) {
+    public ReservationLifecycleService(ReservationMapper reservations, PaymentMapper payments,
+                                       RefundService refunds, RoleService roles, Environment environment) {
         this.refunds = refunds;
         this.reservations = reservations;
         this.payments = payments;
+        this.roles = roles;
+        this.demo = environment.matchesProfiles("demo");
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public Reservation lockOwned(String no, long user) {
-        // 支付、取消和超时都先锁预约再处理支付单，等待锁的时间也计入支付期限。
-        Reservation order = reservations.lockOwned(no, user);
+        return lock(no, user);
+    }
+
+    private Reservation lock(String no, Long owner) {
+        Reservation order = reservations.lock(no, owner);
         if (order == null) throw new ResponseStatusException(NOT_FOUND, "预约不存在");
         if (order.status == PENDING_PAYMENT && !now().isBefore(order.expireTime)) {
             expire(order.id);
@@ -37,23 +49,50 @@ public class ReservationLifecycleService {
         return order;
     }
 
-    @Transactional
-    public ReservationStatus cancel(long user, String no) {
-        Reservation order = lockOwned(no, user);
-        var time = now();
-        switch (order.status) {
-            case EXPIRED, CANCELLED -> { return order.status; }
-            case PENDING_PAYMENT -> payments.closePending(order.id);
-            case CONFIRMED -> {
-                if (order.startTime.isBefore(time.plusMinutes(order.cancelMinutes))) {
-                    throw new ResponseStatusException(CONFLICT, "已过此订单的自主取消期限");
-                }
-                if (order.amount.signum() > 0) refunds.refund(order, time);
+    public record Cancellation(ReservationStatus status, String refundNo) {}
+
+    static boolean canCancel(LocalDateTime time, LocalDateTime start, int minutes) {
+        return time.isBefore(start) && !start.isBefore(time.plusMinutes(minutes));
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Cancellation cancel(MemberVO actor, String no, AdminCancellation input) {
+        boolean manual = input != null;
+        String reason = "学生取消";
+        if (manual) {
+            roles.lockAdmin(actor);
+            roles.require(actor, "FINANCE_VIEW");
+            reason = input.reason() == null ? "" : input.reason().strip();
+            if (reason.isEmpty() || reason.length() > 255 || input.expectedStatus() == null) {
+                throw new ResponseStatusException(BAD_REQUEST, "请核对预约状态并填写 1–255 字取消原因");
             }
-            default -> throw new ResponseStatusException(CONFLICT, "当前预约不能取消");
+        } else if (!actor.student()) {
+            throw new ResponseStatusException(FORBIDDEN, "请从后台操作");
         }
-        if (reservations.cancel(order.id, user) != 1) throw new ResponseStatusException(CONFLICT, "预约状态已变化");
-        return CANCELLED;
+        Reservation order = lock(no, manual ? null : actor.id());
+        if (order.status == EXPIRED || order.status == CANCELLED) return new Cancellation(order.status, null);
+        if (manual && order.status != input.expectedStatus()) {
+            throw new ResponseStatusException(CONFLICT, "预约状态已变化，请刷新后确认退款方式");
+        }
+        if (order.status != PENDING_PAYMENT && order.status != CONFIRMED) {
+            throw new ResponseStatusException(CONFLICT, "当前预约不能取消");
+        }
+        if (order.status == CONFIRMED && !canCancel(now(), order.startTime, manual ? 0 : order.cancelMinutes)) {
+            throw new ResponseStatusException(CONFLICT, manual ? "场次已开始，不能人工取消" : "已过此订单的自主取消期限");
+        }
+        boolean paid = order.status == CONFIRMED && order.amount.signum() > 0;
+        boolean full = paid && (!manual || "FULL".equals(input.refund()));
+        if (manual && ((!full && !"NONE".equals(input.refund())) || (input.simulateFailure() && (!demo || !full)))) {
+            throw new ResponseStatusException(BAD_REQUEST, "请核对退款方式和模拟选项");
+        }
+        if (order.status == PENDING_PAYMENT) payments.closePending(order.id);
+        String refundNo = full ? refunds.register(order, reason) : null;
+        if (reservations.cancel(order.id, actor.id(), reason) != 1) {
+            throw new ResponseStatusException(CONFLICT, "预约状态已变化");
+        }
+        reservations.event(order.id, actor.id(), manual ? "ADMIN_CANCELLED" : "CANCELLED", false);
+        if (paid) reservations.event(order.id, actor.id(), full ? "REFUND_REQUESTED" : "NO_REFUND", true);
+        return new Cancellation(CANCELLED, refundNo);
     }
 
     @Scheduled(fixedDelay = 5000)
@@ -63,6 +102,9 @@ public class ReservationLifecycleService {
     }
 
     private void expire(long id) {
-        if (reservations.expire(id) == 1) payments.closePending(id);
+        if (reservations.expire(id) == 1) {
+            payments.closePending(id);
+            reservations.event(id, null, "EXPIRED", false);
+        }
     }
 }

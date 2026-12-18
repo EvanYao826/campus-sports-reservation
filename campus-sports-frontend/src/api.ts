@@ -13,6 +13,7 @@ export interface Order {
   reservationNo: string; paymentNo?: string; name: string; image: string; start: string; endTime: string
   amount?: number; status: string; paymentStatus?: string; expireTime?: string
   cancelMinutes: number; refundNo?: string; student: string; location: string
+  refundStatus?: string; refundAmount?: number; refundedAt?: string; cancelReason?: string
 }
 
 export const useSession = defineStore('session', {

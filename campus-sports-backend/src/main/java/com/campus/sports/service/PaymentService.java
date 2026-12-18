@@ -53,6 +53,7 @@ public class PaymentService {
         } else if (reservations.confirm(order.id) != 1) {
             throw new ResponseStatusException(CONFLICT, "预约状态已变化");
         }
+        reservations.event(order.id, user, input.success() ? "PAID" : "PAYMENT_FAILED", true);
         return result;
     }
 }

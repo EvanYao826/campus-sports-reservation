@@ -10,10 +10,12 @@
                </choose> AS student,
                <choose>
                    <when test="!finance">
-                       NULL AS amount, NULL AS payment_no, NULL AS payment_status, NULL AS refund_no
+                       NULL AS amount, NULL AS payment_no, NULL AS payment_status, NULL AS refund_no,
+                       NULL AS refund_status, NULL AS refund_amount, NULL AS refunded_at, NULL AS cancel_reason
                    </when>
                    <otherwise>
-                       r.amount, p.payment_no, p.status AS payment_status, f.refund_no
+                       r.amount, p.payment_no, p.status AS payment_status, f.refund_no,
+                       f.status AS refund_status, f.amount AS refund_amount, f.refunded_at, r.cancel_reason
                    </otherwise>
                </choose>
         FROM reservation r JOIN venue v ON v.id = r.venue_id

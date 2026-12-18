@@ -13,9 +13,9 @@ public interface ReservationMapper extends BaseMapper<Reservation> {
 
     @Select("""
             SELECT id, status, amount, start_time, expire_time, cancel_minutes FROM reservation
-            WHERE reservation_no = #{no} AND user_id = #{user} FOR UPDATE
+            WHERE reservation_no = #{no} AND (#{user} IS NULL OR user_id = #{user}) FOR UPDATE
             """)
-    Reservation lockOwned(@Param("no") String no, @Param("user") long user);
+    Reservation lock(@Param("no") String no, @Param("user") Long user);
 
     @Select("""
             SELECT id FROM reservation WHERE status = 'PENDING_PAYMENT' AND expire_time <= #{time}
@@ -30,8 +30,14 @@ public interface ReservationMapper extends BaseMapper<Reservation> {
     int confirm(long id);
 
     @Update("""
-            UPDATE reservation SET status = 'CANCELLED', cancelled_by = #{user}, cancel_reason = '学生取消'
+            UPDATE reservation SET status = 'CANCELLED', cancelled_by = #{user}, cancel_reason = #{reason}
             WHERE id = #{id} AND status IN ('PENDING_PAYMENT', 'CONFIRMED')
             """)
-    int cancel(@Param("id") long id, @Param("user") long user);
+    int cancel(long id, long user, String reason);
+
+    @Insert("""
+            INSERT INTO reservation_event(reservation_id, actor_id, action, finance_only)
+            VALUES (#{id}, #{actor}, #{action}, #{finance})
+            """)
+    void event(long id, Long actor, String action, boolean finance);
 }

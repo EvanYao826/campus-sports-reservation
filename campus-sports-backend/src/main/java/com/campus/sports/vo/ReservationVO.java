@@ -10,4 +10,8 @@ public record ReservationVO(String reservationNo, String name, LocalDateTime sta
                         String student, int cancelMinutes, @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal amount,
                         @JsonInclude(JsonInclude.Include.NON_NULL) String paymentNo,
                         @JsonInclude(JsonInclude.Include.NON_NULL) String paymentStatus,
-                        @JsonInclude(JsonInclude.Include.NON_NULL) String refundNo) {}
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String refundNo,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String refundStatus,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal refundAmount,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) LocalDateTime refundedAt,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String cancelReason) {}

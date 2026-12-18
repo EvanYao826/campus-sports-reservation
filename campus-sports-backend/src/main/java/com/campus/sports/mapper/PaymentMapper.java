@@ -7,8 +7,8 @@ import org.apache.ibatis.annotations.*;
 @Mapper
 public interface PaymentMapper {
     @Insert("""
-            INSERT INTO payment_order(payment_no, reservation_id, amount, status)
-            VALUES (#{no}, #{id}, #{amount}, 'PENDING')
+            INSERT INTO payment_order(payment_no, reservation_id, amount, status, created_at)
+            VALUES (#{no}, #{id}, #{amount}, 'PENDING', CURRENT_TIMESTAMP)
             """)
     void create(@Param("no") String no, @Param("id") long id, @Param("amount") BigDecimal amount);
 
@@ -19,14 +19,17 @@ public interface PaymentMapper {
     String lockStatus(@Param("no") String no, @Param("id") long id, @Param("amount") BigDecimal amount);
 
     @Update("""
-            UPDATE payment_order SET status = #{status}, paid_at = #{paidAt}
+            UPDATE payment_order SET status = #{status}, paid_at = #{paidAt}, updated_at = CURRENT_TIMESTAMP
             WHERE payment_no = #{no} AND status = 'PENDING'
             """)
     int finish(@Param("no") String no, @Param("status") String status, @Param("paidAt") LocalDateTime paidAt);
 
-    @Update("UPDATE payment_order SET status = 'CLOSED' WHERE reservation_id = #{id} AND status = 'PENDING'")
+    @Update("UPDATE payment_order SET status = 'CLOSED', updated_at = CURRENT_TIMESTAMP WHERE reservation_id = #{id} AND status = 'PENDING'")
     void closePending(long id);
 
-    @Update("UPDATE payment_order SET status = 'REFUNDED' WHERE reservation_id = #{id} AND status = 'SUCCESS'")
-    int markRefunded(long id);
+    @Update("UPDATE payment_order SET status = 'REFUNDING', updated_at = CURRENT_TIMESTAMP WHERE reservation_id = #{id} AND status = 'SUCCESS'")
+    int startRefund(long id);
+
+    @Update("UPDATE payment_order SET status = 'REFUNDED', updated_at = CURRENT_TIMESTAMP WHERE id = #{paymentId} AND status = 'REFUNDING'")
+    int markRefunded(long paymentId);
 }

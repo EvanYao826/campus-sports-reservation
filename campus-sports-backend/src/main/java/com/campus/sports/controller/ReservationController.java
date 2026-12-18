@@ -2,11 +2,10 @@ package com.campus.sports.controller;
 
 import com.campus.sports.dto.ReservationRequest;
 import com.campus.sports.service.AccountService;
-import com.campus.sports.service.ReservationLifecycleService;
+import com.campus.sports.service.CancellationService;
 import com.campus.sports.service.ReservationService;
 import com.campus.sports.vo.ReservationCreatedVO;
 import com.campus.sports.vo.ReservationVO;
-import com.campus.sports.vo.StatusVO;
 import java.security.Principal;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -17,10 +16,10 @@ import org.springframework.web.bind.annotation.*;
 public class ReservationController {
     private final AccountService accounts;
     private final ReservationService reservations;
-    private final ReservationLifecycleService lifecycle;
+    private final CancellationService cancellations;
 
-    public ReservationController(AccountService accounts, ReservationService reservations, ReservationLifecycleService lifecycle) {
-        this.lifecycle = lifecycle;
+    public ReservationController(AccountService accounts, ReservationService reservations, CancellationService cancellations) {
+        this.cancellations = cancellations;
         this.accounts = accounts;
         this.reservations = reservations;
     }
@@ -37,7 +36,7 @@ public class ReservationController {
     }
 
     @PutMapping("/reservations/{no}/cancel")
-    StatusVO cancel(Principal principal, @PathVariable String no) {
-        return new StatusVO(lifecycle.cancel(accounts.current(principal).id(), no).name());
+    CancellationService.Result cancel(Principal principal, @PathVariable String no) {
+        return cancellations.cancel(accounts.current(principal), no, null);
     }
 }

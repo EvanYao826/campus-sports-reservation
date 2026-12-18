@@ -81,6 +81,7 @@ public class ReservationService {
         }
         reservations.insert(order);
         if (order.status == PENDING_PAYMENT) payments.create(order);
+        reservations.event(order.id, user, "CREATED", false);
         return order.reservationNo;
     }
 

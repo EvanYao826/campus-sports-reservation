@@ -4,10 +4,20 @@ import { ElDialog, ElMessage } from 'element-plus'
 import { CalendarDays, RefreshCw, MapPin, Ticket } from 'lucide-vue-next'
 import { type Order, api, fail, hour, localTime, statusLabel, useSession, yuan, venueImage } from './api'
 
+const refundLabels:Record<string,string>={SUCCESS:'已全额退款',PENDING:'退款处理中',FAILED:'退款失败，待处理'}
+function paymentHint(o:Order) {
+  if (o.refundStatus) return refundLabels[o.refundStatus]
+  if (o.paymentStatus==='SUCCESS') return o.status==='CANCELLED'?'已支付，不退款':'已支付'
+  return o.status==='PENDING_PAYMENT'?'剩余 '+timeLeft(o):''
+}
 const session=useSession(), items=ref<Order[]>([]), tab=ref('全部'), chosen=ref<Order>()
 const loading=ref(false), busy=ref(false), dialog=ref(false), failed=ref(false)
-const now=ref(Date.now()), mode=ref<'pay'|'cancel'>('pay')
+const now=ref(Date.now()), mode=ref<'pay'|'cancel'|'receipt'>('pay')
 const visible=computed(()=>items.value.filter(o=>tab.value==='全部'||tab.value===statusLabel[o.status]))
+function canCancel(o:Order) {
+  const untilStart=localTime(o.start)-now.value-session.offset
+  return untilStart>0 && untilStart>=o.cancelMinutes*60000
+}
 function timeLeft(o:Order){
   const seconds=Math.ceil((localTime(o.expireTime!)-now.value-session.offset)/1000)
   return seconds>0 ? Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0') : '已到期'
@@ -31,7 +41,7 @@ const ticker=setInterval(()=>{
   if(!loading.value&&!busy.value&&items.value.some(o=>o.status==='PENDING_PAYMENT'&&timeLeft(o)==='已到期')) load()
 },1000)
 onUnmounted(()=>clearInterval(ticker))
-function open(o:Order,action:'pay'|'cancel'){
+function open(o:Order,action:'pay'|'cancel'|'receipt'){
   chosen.value=o;mode.value=action;dialog.value=true
 }
 async function submit(success=true){
@@ -71,21 +81,37 @@ async function submit(success=true){
       <p v-if="o.status==='CONFIRMED'">{{o.cancelMinutes?'至少提前 '+o.cancelMinutes+' 分钟取消':'可在开场前取消'}}</p>
     </div>
     <div class="actions">
-      <b>{{yuan(o.amount!)}} <small>{{o.paymentStatus==='REFUNDED'?'已全额退款':o.paymentStatus==='SUCCESS'?'已支付':o.status==='PENDING_PAYMENT'?'剩余 '+timeLeft(o):''}}</small></b>
+      <b>{{yuan(o.amount!)}} <small>{{paymentHint(o)}}</small></b>
       <div>
-        <button v-if="o.status==='PENDING_PAYMENT'||(o.status==='CONFIRMED'&&localTime(o.start)-now-session.offset>=o.cancelMinutes*60000)" class="outline" @click="open(o,'cancel')">取消预约</button>
+        <button v-if="o.status==='CANCELLED'" class="outline" @click="open(o,'receipt')">{{o.refundNo?'退款详情':'取消详情'}}</button>
+        <button v-if="o.status==='PENDING_PAYMENT'||(o.status==='CONFIRMED'&&canCancel(o))" class="outline" @click="open(o,'cancel')">取消预约</button>
         <button v-if="o.status==='PENDING_PAYMENT'" class="primary" :disabled="timeLeft(o)==='已到期'" @click="open(o,'pay')">去支付</button>
-        <small v-if="o.status==='CONFIRMED'&&localTime(o.start)-now-session.offset<o.cancelMinutes*60000">已过自主取消时间</small>
+        <small v-if="o.status==='CONFIRMED'&&!canCancel(o)">已过自主取消时间</small>
       </div>
     </div>
   </article>
-  <ElDialog v-model="dialog" :title="mode==='pay'?'模拟支付':'取消预约'" width="420px" class="dialog" align-center>
+  <ElDialog v-model="dialog" :title="mode==='pay'?'模拟支付':mode==='receipt'?(chosen?.refundNo?'退款详情':'取消详情'):'取消预约'" width="420px" class="dialog" align-center>
     <template v-if="chosen">
       <h3>{{chosen.name}}</h3><p>{{chosen.start.slice(0,10)}}　{{hour(chosen.start)}} – {{hour(chosen.endTime)}}</p>
       <template v-if="mode==='pay'">
         <h2>{{yuan(chosen.amount!)}}</h2><p>剩余 {{timeLeft(chosen)}} · 仅用于演示，不会实际扣款。</p>
         <button class="primary wide" @click="submit()" :disabled="busy">模拟支付成功</button>
         <button class="outline wide" @click="submit(false)" :disabled="busy">模拟支付失败</button>
+      </template>
+      <template v-else-if="mode==='receipt'">
+        <p>取消原因　{{chosen.cancelReason || '未记录'}}</p>
+        <p>预约号　{{chosen.reservationNo}}</p>
+        <template v-if="chosen.refundNo || chosen.paymentStatus==='SUCCESS'">
+          <p>原收款　{{yuan(chosen.amount!)}} · {{paymentHint(chosen)}}</p>
+          <p>支付单号　{{chosen.paymentNo}}</p>
+        </template>
+        <template v-if="chosen.refundNo">
+          <p>退款单号　{{chosen.refundNo}}</p>
+          <p>退款金额　{{yuan(chosen.refundAmount!)}}</p>
+          <p v-if="chosen.refundedAt">模拟到账时间　{{chosen.refundedAt.replace('T',' ')}}</p>
+          <p v-else>场地已释放，待管理员处理。可刷新查看进度。</p>
+          <button class="outline wide" :disabled="loading" @click="load">刷新进度</button>
+        </template>
       </template>
       <template v-else>
         <p>取消后将释放时段。{{chosen.paymentStatus==='SUCCESS'?'本次将全额模拟退款 '+yuan(chosen.amount!)+'。':''}}</p>
