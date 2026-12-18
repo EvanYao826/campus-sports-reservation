@@ -82,22 +82,31 @@ try {
   await savePermissions(['VENUE_VIEW','VENUE_OPEN','ORDER_VIEW','FINANCE_VIEW'])
   await manager('admin/venues/2/opening',{open:true},403,'PUT')
   await manager('admin/venues/1/opening',{open:true},200,'PUT')
+  const financeReport = (await manager(overview+'?days=7')).report
+  assert.ok(financeReport.finance)
+  assert.ok(financeReport.latest.every(o=>o.amount!==undefined))
+  assert.deepEqual(financeReport.courts.map(c=>c.id), [1])
   const orders = await manager('admin/reservations')
   assert.equal(orders.find(o=>o.reservationNo===reservationNo)?.amount,15)
   assert.ok(orders.every(o=>o.image==='badminton' && o.amount!==undefined))
   await savePermissions(['VENUE_VIEW','ORDER_VIEW'])
   await manager('admin/venues/1/opening',{open:true},403,'PUT')
   assert.ok((await manager('admin/reservations')).every(o=>o.amount===undefined && o.paymentNo===undefined))
+  const restricted = (await manager(overview+'?days=7')).report
+  assert.ok(!('finance' in restricted) && restricted.latest.every(o=>!('amount' in o)))
   await savePermissions([])
   await manager('admin/venues',undefined,403)
   await manager('admin/reservations',undefined,403)
   assert.equal((await manager(overview)).orderCount,null)
+  assert.equal((await manager(overview+'?days=7')).report,null)
 } finally {
   await savePermissions(original)
 }
 await setAccess(id,role,[])
 assert.deepEqual(await list(),[])
 assert.equal((await manager(overview)).orderCount,0)
+const empty = (await manager(overview+'?days=7')).report
+assert.deepEqual([empty.bookings,empty.courts,empty.latest],[[],[],[]])
 await setAccess(id,'ADMIN',[])
 await manager(overview,undefined,401)
 const promoted = await authenticate()

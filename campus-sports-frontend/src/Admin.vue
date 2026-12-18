@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import AdminVenues from './AdminVenues.vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { Building2, CalendarDays, RefreshCw, ShieldCheck, ClipboardCheck, LayoutDashboard,
   GraduationCap, Contact, KeyRound } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
+import AdminVenues from './AdminVenues.vue'
 import ActivityReview from './ActivityReview.vue'
-import AdminDashboard from './AdminDashboard.vue'
 import AdminUsers from './AdminUsers.vue'
 import AdminRoles from './AdminRoles.vue'
 import type { Overview, Permission } from './admin'
 import { api, fail, hour, statusLabel, useSession, yuan, type Order, type Venue } from './api'
 
+const AdminDashboard = defineAsyncComponent(() => import('./AdminDashboard.vue'))
+const days = ref(7)
 const session = useSession(), route = useRoute(), router = useRouter()
 const venues = ref<Venue[]>([]), orders = ref<Order[]>([])
 const busy = ref(false), failed = ref(false), overview = ref<Overview>()
@@ -26,13 +27,31 @@ const menu = computed(() => [
 ].filter(item => item.visible))
 const active = computed(() => menu.value.find(item => item.path === route.path))
 
+const orderFilter = computed(() => {
+  if (route.query.scope === 'today') return '今日已预约'
+  if (route.query.scope === 'pending') return '待支付订单'
+  return ''
+})
+const visibleOrders = computed(() => {
+  const now = overview.value?.updatedAt
+  if (!now) return []
+  if (route.query.scope === 'today') {
+    return orders.value.filter(o => o.status === 'CONFIRMED' && o.start.slice(0,10) === now.slice(0,10))
+  }
+  if (route.query.scope === 'pending') {
+    return orders.value.filter(o => o.status === 'PENDING_PAYMENT' && o.expireTime && o.expireTime > now)
+  }
+  return orders.value
+})
+
 let sequence = 0
 async function load() {
   const id = ++sequence
   busy.value = true
   failed.value = false
   try {
-    const data = await api<Overview>('/admin/overview')
+    const period = route.path === '/admin/dashboard' ? '?days='+days.value : ''
+    const data = await api<Overview>('/admin/overview'+period)
     if (id !== sequence) return
     overview.value = data
     if (!active.value) {
@@ -56,6 +75,7 @@ async function load() {
   }
 }
 watch(() => route.path, () => {
+  if (route.path === '/admin/dashboard') overview.value = undefined
   venues.value = []
   orders.value = []
   load()
@@ -81,7 +101,8 @@ watch(() => route.path, () => {
   </aside>
   <section v-if="failed" class="admin-content empty">后台数据加载失败<button class="outline" @click="load">重新加载</button></section>
   <section v-else-if="!overview || !active" class="admin-content empty">加载中…</section>
-  <AdminDashboard v-else-if="route.path==='/admin/dashboard'" :overview="overview" :busy="busy" @refresh="load"/>
+  <AdminDashboard v-else-if="route.path==='/admin/dashboard'" :overview="overview" :days="days" :busy="busy"
+                  @period="days=$event; load()" @refresh="load"/>
   <AdminUsers v-else-if="route.path==='/admin/students' || route.path==='/admin/staff'"
               :key="route.path" :staff="route.path==='/admin/staff'" @changed="load"/>
   <AdminRoles v-else-if="route.path==='/admin/roles'"/>
@@ -92,9 +113,13 @@ watch(() => route.path, () => {
       <h1>{{active.name}}</h1>
       <button class="outline" :disabled="busy" @click="load"><RefreshCw :size="16"/>刷新</button>
     </div>
+    <div class="categories" v-if="orderFilter">
+      <button class="active" aria-pressed="true">{{orderFilter}}</button>
+      <button @click="router.replace('/admin/orders')">查看全部</button>
+    </div>
     <div class="admin-list">
-        <div class="empty" v-if="!orders.length">暂无预约订单</div>
-        <article class="row" v-for="o in orders" :key="o.reservationNo">
+        <div class="empty" v-if="!visibleOrders.length">{{busy?'加载中…':'暂无预约订单'}}</div>
+        <article class="row" v-for="o in visibleOrders" :key="o.reservationNo">
           <div class="details"><h3>{{o.name}}<span class="tag" :class="o.status">{{statusLabel[o.status]}}</span></h3>
             <p>{{o.student}}　{{o.start.slice(0,10)}}　{{hour(o.start)}} – {{hour(o.endTime)}}</p>
             <small>预约号 {{o.reservationNo}}</small></div>

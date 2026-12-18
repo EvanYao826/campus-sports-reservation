@@ -5,6 +5,7 @@ import com.campus.sports.service.DashboardService;
 import com.campus.sports.vo.DashboardVO;
 import java.security.Principal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -18,7 +19,7 @@ public class DashboardController {
     }
 
     @GetMapping("/api/admin/overview")
-    DashboardVO overview(Principal principal) {
-        return dashboard.overview(accounts.current(principal));
+    DashboardVO overview(Principal principal, @RequestParam(required = false) Integer days) {
+        return dashboard.overview(accounts.current(principal), days);
     }
 }

@@ -1,0 +1,59 @@
+// 独立实例上建立跨日订单，核对增量并仅清理本次生成的测试记录。
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { client, login } from './client.mjs'
+assert.equal(process.env.SPORTS_URL,'http://127.0.0.1:8181')
+const admin=await login('admin'), manager=await login('manager')
+const report=async(user,days)=>(await user('admin/overview?days='+days)).report
+await client()('admin/overview?days=7',undefined,401)
+await (await login('student'))('admin/overview?days=7',undefined,403)
+await admin('admin/overview?days=8',undefined,400)
+assert.equal((await admin('admin/overview')).report,null)
+const db=input=>execFileSync('docker',['compose','-p','sports-check','exec','-T','db','sh','-c',
+  'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u sports sports'],{input,encoding:'utf8'})
+const id=()=>randomUUID().replaceAll('-','')
+const first=id(), second=id(), cancelled=id(), payment=id(), refund=id()
+const today=await report(admin,1), week=await report(admin,7), scoped=await report(manager,7)
+const total=r=>r.bookings.filter(b=>b.day>=r.fromDate).reduce((n,b)=>n+b.total,0)
+const count=(r,v)=>r.courts.find(c=>c.id===v).total
+const date=today.toDate
+assert.match(date,/^\d{4}-\d\d-\d\d$/)
+try {
+  db(`
+    START TRANSACTION;
+    SET @student=(SELECT id FROM sys_user WHERE username='student');
+    SET @start=DATE_SUB('${date} 15:00:00',INTERVAL 1 DAY);
+    INSERT INTO reservation(reservation_no,user_id,venue_id,venue_name_snapshot,start_time,end_time,amount,price_snapshot,status)
+    VALUES ('${first}',@student,1,'工作台甲',@start,@start+INTERVAL 1 HOUR,15,'[15,15]','CONFIRMED'),
+           ('${second}',@student,2,'工作台乙',@start,@start+INTERVAL 1 HOUR,0,'[0,0]','CONFIRMED'),
+           ('${cancelled}',@student,3,'已退单',@start,@start+INTERVAL 1 HOUR,20,'[20,20]','CANCELLED');
+    SET @r=(SELECT id FROM reservation WHERE reservation_no='${cancelled}');
+    INSERT INTO payment_order(payment_no,reservation_id,amount,status,paid_at)
+    VALUES ('${id()}',@r,20,'FAILED',NULL),('${payment}',@r,20,'REFUNDED',@start);
+    INSERT INTO refund_order(refund_no,payment_id,amount,reason,status,refunded_at)
+    SELECT '${refund}',id,20,'测试','SUCCESS','${date} 00:00:00' FROM payment_order WHERE payment_no='${payment}';
+    COMMIT;`)
+  const now=await report(admin,1), current=await report(admin,7), m=await report(manager,7)
+  assert.equal(total(now),total(today))
+  assert.equal(total(current),total(week)+2)
+  assert.equal(count(current,1),count(week,1)+1)
+  assert.equal(count(current,2),count(week,2)+1)
+  assert.equal(total(m),total(scoped)+1)
+  assert.deepEqual(m.courts.map(c=>c.id),[1])
+  assert.equal(m.latest[0].reservationNo,first)
+  assert.ok(!('finance' in m) && !('newStudents' in m) && m.latest.every(o=>!('amount' in o)))
+  assert.equal(now.finance.net,today.finance.net-20)
+  assert.equal(current.finance.receipts,week.finance.receipts+20)
+  assert.equal(current.finance.refunds,week.finance.refunds+20)
+  assert.equal(current.finance.net,week.finance.net)
+  assert.equal(current.latest[0].amount,20)
+  assert.equal((await report(admin,30)).toDate,date)
+  console.log('PASS 按开场时间汇总、跨日退款、失败重试、场地隔离和财务隐藏')
+} finally {
+  db(`START TRANSACTION;
+    DELETE FROM refund_order WHERE refund_no='${refund}';
+    DELETE FROM payment_order WHERE reservation_id=(SELECT id FROM reservation WHERE reservation_no='${cancelled}');
+    DELETE FROM reservation WHERE reservation_no IN ('${first}','${second}','${cancelled}');
+    COMMIT;`)
+}

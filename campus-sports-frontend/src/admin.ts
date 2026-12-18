@@ -2,7 +2,19 @@ export type Role = 'ADMIN' | 'VENUE_MANAGER' | 'STUDENT'
 export type Permission = 'VENUE_VIEW' | 'ORDER_VIEW' | 'VENUE_OPEN' | 'VENUE_MANAGE' | 'VENUE_PRICE' | 'VENUE_SCHEDULE' | 'FINANCE_VIEW'
   | 'USER_MANAGE' | 'ROLE_MANAGE' | 'ACTIVITY_REVIEW' | 'BOOKING' | 'ACTIVITY_JOIN'
 
+export interface DashboardReport {
+  fromDate: string
+  toDate: string
+  bookings: {day:string; startHour:number; total:number}[]
+  courts: {id:number; name:string; sport:string; image:string; total:number}[]
+  latest: {reservationNo:string; name:string; image:string; username:string; startTime:string; endTime:string; status:string; amount?:number}[]
+  finance?: {receipts:number; refunds:number; net:number}
+  newStudents?: number
+}
+
 export interface Overview {
+  updatedAt: string
+  report: DashboardReport | null
   permissions: Permission[]
   venueCount: number | null
   openVenues: number | null

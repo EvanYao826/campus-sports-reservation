@@ -9,6 +9,7 @@
     "build": "pnpm typecheck && vite build"
   },
   "dependencies": {
+    "echarts": "^6.1.0",
     "element-plus": "^2.11.5",
     "lucide-vue-next": "^0.552.0",
     "pinia": "^3.0.3",
