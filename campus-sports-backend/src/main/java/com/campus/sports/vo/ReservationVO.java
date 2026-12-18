@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 public record ReservationVO(String reservationNo, String name, LocalDateTime start, LocalDateTime endTime,
                         ReservationStatus status, LocalDateTime expireTime, String image, String location,
-                        String student, @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal amount,
+                        String student, int cancelMinutes, @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal amount,
                         @JsonInclude(JsonInclude.Include.NON_NULL) String paymentNo,
                         @JsonInclude(JsonInclude.Include.NON_NULL) String paymentStatus,
                         @JsonInclude(JsonInclude.Include.NON_NULL) String refundNo) {}

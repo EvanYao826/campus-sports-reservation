@@ -1,0 +1,109 @@
+// 在独立的 sports-venues 项目运行。会创建场地、账号和订单，临时变更并恢复角色权限。
+import assert from 'node:assert/strict'
+import { client, login } from './client.mjs'
+
+assert.equal(process.env.SPORTS_URL, 'http://127.0.0.1:8182')
+const stamp=Date.now()
+const admin=await login('admin'), student=await login('v'+stamp,true), guest=client()
+const put=(actor,path,data,status=204)=>actor(path,data,status,'PUT')
+const category={name:'测试分类'+stamp,image:'tennis'}
+const cats='admin/categories', base='admin/venues'
+await guest(cats,undefined,401)
+await student(cats,undefined,403)
+const {id:categoryId}=await admin(cats,category,201)
+await admin(cats,category,409)
+await put(admin,cats+'/'+categoryId,{...category,image:'campus'},200)
+const draft={name:'测试场地'+stamp,categoryId,location:'测试区',indoor:false,image:null,description:'测试'}
+const {id}=await admin(base,draft,201)
+const path=base+'/'+id
+const settings=()=>admin(path+'/settings')
+const list=async()=> (await guest('venues')).items.filter(v=>v.id===id)
+assert.equal((await list())[0].status,'CLOSED')
+assert.equal((await list())[0].image,'campus')
+await admin(cats+'/'+categoryId,undefined,409,'DELETE')
+await put(admin,path,{...draft,image:'track'},200)
+assert.equal((await list())[0].image,'track')
+assert.equal((await settings()).schedule.weekly.length,7)
+const today=(await guest('venues')).now.slice(0,10)
+const day=n=>new Date(Date.parse(today)+n*86400000).toISOString().slice(0,10)
+const schedule={weekly:Array.from({length:7},(_,i)=>({weekDay:i+1,startTime:'08:00',endTime:'12:00'})),
+  special:[{specialDate:day(1),startTime:null,endTime:null},{specialDate:day(2),startTime:'08:30',endTime:'11:00'}]}
+const weekday=new Date(today).getUTCDay()||7
+schedule.weekly.push({weekDay:weekday,startTime:'14:00',endTime:'15:00'},
+  {weekDay:weekday,startTime:'15:00',endTime:'16:00'})
+const policy={advanceDays:10,minMinutes:30,maxMinutes:90,paymentMinutes:25,cancelMinutes:15}
+const roles='admin/roles'
+const original=(await admin(roles)).roles.find(r=>r.code==='VENUE_MANAGER').permissions
+const grant=(permissions,status)=>put(admin,roles+'/VENUE_MANAGER/permissions',{permissions},status)
+const staff={username:'vm'+stamp,password:'Sport123',role:'VENUE_MANAGER',venueIds:[id]}
+await admin('admin/users/staff',staff,201)
+const manager=await login(staff.username)
+const rate={dayType:'ALL',startTime:'08:00',endTime:'09:00',effectiveDate:day(2),endDate:day(2),unitPrice:15.01}
+const prices={pricingType:'PAID',rates:[rate,{...rate,startTime:'09:00',endTime:'12:00',unitPrice:20}]}
+try {
+  await grant(['VENUE_PRICE'],400)
+  await grant(['VENUE_VIEW','VENUE_SCHEDULE'])
+  await manager(cats,undefined,403)
+  await manager(base+'/1/settings',undefined,403)
+  await manager(base,draft,403)
+  await put(manager,path,draft,403)
+  await put(manager,path+'/policy',policy,403)
+  await put(manager,base+'/1/schedule',schedule,403)
+  await put(manager,path+'/prices',prices,403)
+  await put(manager,path+'/schedule',schedule)
+  await grant(['VENUE_VIEW','VENUE_PRICE'])
+  await put(manager,path+'/schedule',schedule,403)
+  await put(manager,base+'/1/prices',prices,403)
+  await put(manager,path+'/prices',prices)
+  await grant(['VENUE_VIEW'])
+  await put(manager,path+'/prices',prices,403)
+} finally { await grant(original) }
+assert.equal((await list()).length,1)
+assert.deepEqual((await list())[0].hours,['08:00–12:00','14:00–16:00'])
+assert.equal((await list())[0].price,null)
+await put(admin,path+'/schedule',{...schedule,weekly:[...schedule.weekly,schedule.weekly[0]]},400)
+await put(admin,path+'/schedule',{...schedule,special:[...schedule.special,schedule.special[0]]},400)
+await put(admin,path+'/prices',{...prices,rates:[rate,rate]},400)
+await put(admin,path+'/prices',{...prices,rates:[{...rate,unitPrice:-1}]},400)
+await put(admin,path+'/policy',{...policy,minMinutes:120},400)
+await put(admin,path+'/policy',policy)
+assert.deepEqual((await settings()).policy,policy)
+await put(admin,path+'/opening',{open:true},200)
+const slots=async(n,mins=60,status=200)=>(await guest('venues/'+id+'/availability?date='+day(n)+'&minutes='+mins,undefined,status)).slots
+assert.equal((await slots(1)).length,0)
+assert.equal((await slots(2))[0].amount,17.51)
+assert.equal((await slots(2))[0].start,day(2)+'T08:30:00')
+assert.equal((await slots(3))[0].reason,'未定价')
+await slots(11,60,400)
+await slots(2,120,400)
+const reserve=(amount,status=201)=>student('reservations',{venueId:id,start:day(2)+'T08:30:00',minutes:60,expectedAmount:amount},status)
+await reserve(0,409)
+await student('reservations',{venueId:id,start:day(2)+'T08:30:00',minutes:60,expectedAmount:17.51,
+  expectedPaymentMinutes:10,expectedCancelMinutes:15},409)
+await student('reservations',{venueId:id,start:day(2)+'T08:30:00',minutes:60,expectedAmount:17.51,
+  expectedPaymentMinutes:25,expectedCancelMinutes:120},409)
+const {reservationNo}=await reserve(17.51)
+const order=async()=> (await student('reservations/my')).find(o=>o.reservationNo===reservationNo)
+const initial=await order()
+const left=Date.parse(initial.expireTime)-Date.parse((await guest('venues')).now)
+assert.ok(left>24*60000 && left<=25*60000)
+await student('payments/mock',{reservationNo,paymentNo:initial.paymentNo,success:true})
+await put(admin,path+'/policy',{...policy,cancelMinutes:10080})
+await put(admin,path,{...draft,name:'更名'+stamp},200)
+await put(admin,path+'/prices',{pricingType:'FREE',rates:[]})
+assert.equal((await order()).cancelMinutes,15)
+assert.equal((await order()).name,draft.name)
+assert.equal((await order()).amount,17.51)
+await put(student,'reservations/'+reservationNo+'/cancel',{},200)
+assert.equal((await order()).paymentStatus,'REFUNDED')
+assert.equal((await slots(2))[0].amount,0)
+const free=await reserve(0)
+await put(student,'reservations/'+free.reservationNo+'/cancel',{},409)
+const split=['WEEKDAY','WEEKEND'].map((dayType,i)=>({...rate,dayType,effectiveDate:today,endDate:null,unitPrice:i+1}))
+await put(admin,path+'/prices',{pricingType:'PAID',rates:split})
+for (let i=3;i<=10;i++) {
+  const d=new Date(day(i)).getUTCDay()
+  assert.equal((await slots(i))[0].amount,d===6||d===0?2:1)
+}
+await put(admin,path+'/opening',{open:false},200)
+console.log('PASS 分类、图片、排期、特殊日期、角色授权、分段计价、有效期、预约规则与订单快照')

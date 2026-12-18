@@ -58,3 +58,5 @@
   .days button { display: grid; gap: 0; }
   .confirm b { font-size: 14px; }
 }
+.slots button:disabled { flex-direction: column; gap: 0; }
+.slots small { font-size: 11px; }

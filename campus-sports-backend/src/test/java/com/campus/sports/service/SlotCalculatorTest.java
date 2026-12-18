@@ -18,7 +18,7 @@ class SlotCalculatorTest {
     private static final LocalTime CLOSE = OPEN.plusHours(2);
     private static final PriceRule PRICE = new PriceRule(OPEN, CLOSE, new BigDecimal("15.01"));
     private static final VenueVO VENUE = new VenueVO(1, "一号场", "东区", "网球", "tennis", false,
-            "", "OPEN", OPEN, CLOSE, PRICE.unitPrice());
+            "", "OPEN", OPEN, CLOSE, PRICE.unitPrice(), 7, 60, 120, 10, 120);
 
     private List<SlotVO> slots(List<TimeBlock> blocks, PriceRule... prices) {
         return new SlotCalculator(7, DAY.atStartOfDay(), blocks, List.of(prices)).slots(VENUE, DAY, 60);
@@ -58,5 +58,14 @@ class SlotCalculatorTest {
         var slots = slots(List.of(before, other), PRICE);
         assertNull(slots.get(0).reason());
         assertEquals("已有预约", slots.get(1).reason());
+    }
+
+    @Test
+    void followsTheFullChainOfShortBookings() {
+        var first = new TimeBlock(1, 7, DAY.atTime(7, 30), DAY.atTime(8, 0));
+        var second = new TimeBlock(1, 7, DAY.atTime(8, 0), DAY.atTime(8, 30));
+        var third = new TimeBlock(1, 7, DAY.atTime(8, 30), DAY.atTime(9, 0));
+        assertEquals("连续超时", slots(List.of(first, second, third), PRICE).get(0).reason());
+        assertNull(slots(List.of(second, third), PRICE).get(0).reason());
     }
 }

@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElDialog, ElMessage } from 'element-plus'
 import { CalendarDays, RefreshCw, MapPin, Ticket } from 'lucide-vue-next'
-import { type Order, api, fail, hour, localTime, statusLabel, useSession, yuan } from './api'
+import { type Order, api, fail, hour, localTime, statusLabel, useSession, yuan, venueImage } from './api'
 
 const session=useSession(), items=ref<Order[]>([]), tab=ref('全部'), chosen=ref<Order>()
 const loading=ref(false), busy=ref(false), dialog=ref(false), failed=ref(false)
@@ -63,18 +63,19 @@ async function submit(success=true){
   <div class="categories" role="group" aria-label="预约状态"><button v-for="t in ['全部','待支付','已预约','已取消','已超时']" :key="t" :class="{active:tab===t}" :aria-pressed="tab===t" @click="tab=t">{{t}}</button></div>
   <div v-if="!visible.length" class="empty"><Ticket :size="36"/>{{failed?'加载失败，请刷新':loading?'正在查询…':'暂无相关预约'}}<RouterLink to="/">去选场地 →</RouterLink></div>
   <article class="row" v-for="o in visible" :key="o.reservationNo">
-    <img :src="'/images/'+o.image+'.webp'" alt="">
+    <img :src="venueImage(o.image)" alt="">
     <div class="details"><h3>{{o.name}}<span class="tag" :class="o.status">{{statusLabel[o.status]}}</span></h3>
       <p><CalendarDays :size="15"/>{{o.start.slice(0,10)}}　{{hour(o.start)}} – {{hour(o.endTime)}}</p>
       <p><MapPin :size="15"/>{{o.location}}</p>
       <small>预约号 {{o.reservationNo}}</small>
+      <p v-if="o.status==='CONFIRMED'">{{o.cancelMinutes?'至少提前 '+o.cancelMinutes+' 分钟取消':'可在开场前取消'}}</p>
     </div>
     <div class="actions">
       <b>{{yuan(o.amount!)}} <small>{{o.paymentStatus==='REFUNDED'?'已全额退款':o.paymentStatus==='SUCCESS'?'已支付':o.status==='PENDING_PAYMENT'?'剩余 '+timeLeft(o):''}}</small></b>
       <div>
-        <button v-if="o.status==='PENDING_PAYMENT'||(o.status==='CONFIRMED'&&localTime(o.start)-now-session.offset>=7200000)" class="outline" @click="open(o,'cancel')">取消预约</button>
+        <button v-if="o.status==='PENDING_PAYMENT'||(o.status==='CONFIRMED'&&localTime(o.start)-now-session.offset>=o.cancelMinutes*60000)" class="outline" @click="open(o,'cancel')">取消预约</button>
         <button v-if="o.status==='PENDING_PAYMENT'" class="primary" :disabled="timeLeft(o)==='已到期'" @click="open(o,'pay')">去支付</button>
-        <small v-if="o.status==='CONFIRMED'&&localTime(o.start)-now-session.offset<7200000">已过自主取消时间</small>
+        <small v-if="o.status==='CONFIRMED'&&localTime(o.start)-now-session.offset<o.cancelMinutes*60000">已过自主取消时间</small>
       </div>
     </div>
   </article>

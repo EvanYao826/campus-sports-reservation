@@ -45,8 +45,8 @@ public class ReservationLifecycleService {
             case EXPIRED, CANCELLED -> { return order.status; }
             case PENDING_PAYMENT -> payments.closePending(order.id);
             case CONFIRMED -> {
-                if (order.startTime.isBefore(time.plusHours(2))) {
-                    throw new ResponseStatusException(CONFLICT, "距开场不足两小时，无法自行取消");
+                if (order.startTime.isBefore(time.plusMinutes(order.cancelMinutes))) {
+                    throw new ResponseStatusException(CONFLICT, "已过此订单的自主取消期限");
                 }
                 if (order.amount.signum() > 0) refunds.refund(order, time);
             }

@@ -12,7 +12,7 @@ public interface ReservationMapper extends BaseMapper<Reservation> {
     List<ReservationVO> orders(@Param("user") long user, @Param("role") String role, @Param("finance") boolean finance);
 
     @Select("""
-            SELECT id, status, amount, start_time, expire_time FROM reservation
+            SELECT id, status, amount, start_time, expire_time, cancel_minutes FROM reservation
             WHERE reservation_no = #{no} AND user_id = #{user} FOR UPDATE
             """)
     Reservation lockOwned(@Param("no") String no, @Param("user") long user);

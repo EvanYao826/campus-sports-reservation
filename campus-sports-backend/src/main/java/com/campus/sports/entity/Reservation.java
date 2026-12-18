@@ -19,6 +19,7 @@ public class Reservation {
     public LocalDateTime endTime;
     public BigDecimal amount;
     public String priceSnapshot;
+    public int cancelMinutes;
     public LocalDateTime expireTime;
     public ReservationStatus status;
 }

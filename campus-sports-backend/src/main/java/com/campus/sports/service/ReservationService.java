@@ -57,6 +57,13 @@ public class ReservationService {
             throw new ResponseStatusException(CONFLICT, "价格已变动，请重新确认");
         }
 
+        // 兼容未传期限的旧客户端。客户端展示的期限发生变化时需重新确认。
+        if ((input.expectedPaymentMinutes() != null && slot.amount().signum() > 0
+                && input.expectedPaymentMinutes() != schedule.venue().paymentMinutes())
+                || (input.expectedCancelMinutes() != null && input.expectedCancelMinutes() != schedule.venue().cancelMinutes())) {
+            throw new ResponseStatusException(CONFLICT, "预约规则已调整，请重新确认支付和取消期限");
+        }
+
         Reservation order = new Reservation();
         order.reservationNo = OrderNumbers.next();
         order.userId = user;
@@ -65,10 +72,11 @@ public class ReservationService {
         order.startTime = slot.start();
         order.endTime = slot.end();
         order.amount = slot.amount();
+        order.cancelMinutes = schedule.venue().cancelMinutes();
         order.priceSnapshot = slot.rates().toString();
         order.status = order.amount.signum() > 0 ? PENDING_PAYMENT : CONFIRMED;
         if (order.status == PENDING_PAYMENT) {
-            LocalDateTime deadline = time.plusMinutes(10);
+            LocalDateTime deadline = time.plusMinutes(schedule.venue().paymentMinutes());
             order.expireTime = slot.start().isBefore(deadline) ? slot.start() : deadline;
         }
         reservations.insert(order);

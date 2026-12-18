@@ -2,15 +2,19 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campus.sports.mapper.VenueMapper">
     <select id="list" resultType="com.campus.sports.vo.VenueVO">
-        SELECT v.id, v.venue_name AS name, v.location, c.category_name AS sport, c.image, v.indoor,
-               v.description, v.status, s.start_time AS opens, s.end_time AS closes,
+        SELECT v.id, v.venue_name AS name, v.location, c.category_name AS sport, COALESCE(v.image,c.image) AS image, v.indoor,
+               v.description, v.status, IF(x.venue_id IS NULL,s.start_time,x.start_time) AS opens,
+               IF(x.venue_id IS NULL,s.end_time,x.end_time) AS closes,
+               v.advance_days,v.min_minutes,v.max_minutes,v.payment_minutes,v.cancel_minutes,
                CASE WHEN v.pricing_type = 'FREE' THEN 0 ELSE
                    (SELECT MIN(unit_price) FROM venue_price_rule p
                     WHERE p.venue_id = v.id AND p.effective_date &lt;= #{day}
+                      AND p.day_type IN ('ALL', IF(#{weekday} &lt;= 5,'WEEKDAY','WEEKEND'))
                       AND (p.end_date IS NULL OR p.end_date >= #{day}))
                END AS price
         FROM venue v JOIN venue_category c ON c.id = v.category_id
-        JOIN venue_schedule s ON s.venue_id = v.id AND s.week_day = #{weekday}
+        LEFT JOIN venue_calendar x ON x.venue_id = v.id AND x.special_date = #{day}
+        LEFT JOIN venue_schedule s ON x.venue_id IS NULL AND s.venue_id = v.id AND s.week_day = #{weekday}
         <where>
             <if test="venue != null">AND v.id = #{venue}</if>
             <if test="manager != null">

@@ -168,3 +168,7 @@
   .venues .body p { font-size: 12px; }
   .venues .body p > svg { display: none; }
 }
+.toolbar .categories { max-width:100%; }
+@media(min-width:911px) { .toolbar { flex-wrap:wrap; } }
+.body p, .bottom { flex-wrap: wrap; }
+.body { overflow-wrap: anywhere; }

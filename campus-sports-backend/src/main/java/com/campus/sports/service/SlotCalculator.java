@@ -51,18 +51,30 @@ record SlotCalculator(long user, LocalDateTime now, List<TimeBlock> blocks, List
     private String unavailable(VenueVO venue, LocalDateTime start, LocalDateTime end) {
         if (!"OPEN".equals(venue.status())) return "暂停预约";
         if (!start.isAfter(now)) return "已过时";
-        long minutes = Duration.between(start, end).toMinutes();
+        var left = start;
+        var right = end;
         for (TimeBlock block : blocks) {
             if (block.startTime().isBefore(end) && block.endTime().isAfter(start)) {
                 if (block.userId() == 0) return "维护中";
                 return block.userId() == user ? "已有预约" : "已约满";
             }
-            // 单次至少一小时，合并同一学生在该场地左右紧邻的预约即可判定是否超过两小时。
-            if (user != 0 && block.userId() == user && block.venueId() == venue.id()
-                    && (block.startTime().equals(end) || block.endTime().equals(start))) {
-                minutes += Duration.between(block.startTime(), block.endTime()).toMinutes();
-            }
         }
-        return minutes > 120 ? "连续超时" : null;
+        // 最短时长可小于连续上限的一半，需要沿两侧找到整条连续预约链。
+        boolean extended;
+        do {
+            extended = false;
+            for (TimeBlock block : blocks) {
+                if (user == 0 || block.userId() != user || block.venueId() != venue.id()) continue;
+                if (block.endTime().equals(left)) {
+                    left = block.startTime();
+                    extended = true;
+                }
+                if (block.startTime().equals(right)) {
+                    right = block.endTime();
+                    extended = true;
+                }
+            }
+        } while (extended);
+        return Duration.between(left, right).toMinutes() > venue.maxMinutes() ? "连续超时" : null;
     }
 }

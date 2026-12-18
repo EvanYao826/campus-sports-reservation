@@ -35,7 +35,7 @@ public class VenueController {
     }
 
     @GetMapping("/admin/venues")
-    List<VenueVO> managed(Principal principal) {
+    List<VenueDayVO> managed(Principal principal) {
         return venues.managed(accounts.current(principal));
     }
 

@@ -5,13 +5,14 @@ interface User { id: string; username: string; role: 'STUDENT' | 'ADMIN' | 'VENU
 interface SessionData { user: User | null; csrf: string; profileRequired: boolean; demoCodes: boolean }
 export interface Venue {
   id: number; name: string; location: string; sport: string; image: string; indoor: boolean
-  description: string; opens: string; closes: string; status: string; price: number
+  description: string; hours: string[]; status: string; price: number | null
+  advanceDays: number; minMinutes: number; maxMinutes: number; paymentMinutes: number; cancelMinutes: number
 }
 export interface Slot { start: string; end: string; amount: number; reason: string | null }
 export interface Order {
   reservationNo: string; paymentNo?: string; name: string; image: string; start: string; endTime: string
   amount?: number; status: string; paymentStatus?: string; expireTime?: string
-  refundNo?: string; student: string; location: string
+  cancelMinutes: number; refundNo?: string; student: string; location: string
 }
 
 export const useSession = defineStore('session', {
@@ -64,8 +65,9 @@ export async function api<T>(path: string, body?: object, method = body ? 'POST'
 export function fail(e: unknown) {
   ElMessage.error(e instanceof Error && !(e instanceof TypeError) ? e.message : '暂时无法连接服务，请重试')
 }
+export const venueImage = (image:string) => '/images/' + image + '.webp'
 export const hour = (value: string) => value.slice(11,16)
-export const yuan = (price: number) => price ? '¥' + Number(price.toFixed(2)) : '免费'
+export const yuan = (price: number | null) => price === null ? '未定价' : price ? '¥' + Number(price.toFixed(2)) : '免费'
 export const localTime = (stamp: string) => Date.parse(stamp.slice(0,19) + '+08:00')
 export const statusLabel: Record<string,string> = {
   PENDING_PAYMENT:'待支付', CONFIRMED:'已预约', CANCELLED:'已取消', EXPIRED:'已超时', COMPLETED:'已完成', NO_SHOW:'已爽约'

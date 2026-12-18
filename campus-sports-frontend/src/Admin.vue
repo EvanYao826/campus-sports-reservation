@@ -107,8 +107,8 @@ async function toggle(v:Venue){
           <img :src="'/images/'+v.image+'.webp'" alt="">
           <div class="details"><h3>{{v.name}}<span class="tag" :class="{closed:v.status!=='OPEN'}">{{v.status==='OPEN'?'开放中':'暂停预约'}}</span></h3>
             <p>{{v.location}}</p></div>
-          <div class="column"><small>开放时间</small>{{v.opens.slice(0,5)}} – {{v.closes.slice(0,5)}}</div>
-          <div class="column"><small>收费标准</small>{{yuan(v.price)}}{{v.price?' / 小时':''}}</div>
+          <div class="column"><small>今日开放</small>{{v.hours.join('、') || '今日休息'}}</div>
+          <div class="column"><small>今日价格</small>{{yuan(v.price)}}{{v.price?' / 小时起':''}}</div>
           <button class="outline" v-if="can('VENUE_OPEN')" @click="toggle(v)" :disabled="busy">{{v.status==='OPEN'?'暂停预约':'恢复预约'}}</button>
         </article>
       </template>

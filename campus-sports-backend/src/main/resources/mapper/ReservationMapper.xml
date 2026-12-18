@@ -3,7 +3,7 @@
 <mapper namespace="com.campus.sports.mapper.ReservationMapper">
     <select id="orders" resultType="com.campus.sports.vo.ReservationVO">
         SELECT r.reservation_no, r.venue_name_snapshot AS name, r.start_time AS start, r.end_time,
-               r.status, r.expire_time, c.image, v.location,
+               r.status, r.expire_time, COALESCE(v.image,c.image) AS image, v.location, r.cancel_minutes,
                <choose>
                    <when test="role == 'STUDENT'">u.username</when>
                    <otherwise>u.real_name</otherwise>

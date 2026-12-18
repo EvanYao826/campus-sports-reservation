@@ -36,7 +36,8 @@ public interface VenueMapper {
 
     @Select("""
             SELECT start_time, end_time, unit_price FROM venue_price_rule
-            WHERE venue_id = #{venue} AND effective_date <= #{day} AND (end_date IS NULL OR end_date >= #{day})
+            WHERE venue_id = #{venue} AND effective_date <= #{day} AND day_type IN ('ALL', IF(WEEKDAY(#{day}) < 5,'WEEKDAY','WEEKEND'))
+                AND (end_date IS NULL OR end_date >= #{day})
             """)
     List<PriceRule> prices(@Param("venue") long venue, @Param("day") LocalDate day);
 }

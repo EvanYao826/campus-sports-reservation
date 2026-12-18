@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElDialog, ElMessage } from 'element-plus'
 import { Search, MapPin, Clock3, BookOpen, ChevronRight, LayoutGrid, ChevronDown, CalendarDays, Check, SlidersHorizontal, House, Sun } from 'lucide-vue-next'
-import { api, useSession, fail, hour, yuan, localTime, type Venue, type Slot } from './api'
+import { api, useSession, fail, hour, yuan, localTime, type Venue, type Slot, venueImage } from './api'
 import Activities from './Activities.vue'
 defineEmits(['rules'])
 const session=useSession(), router=useRouter()
@@ -15,7 +15,11 @@ const filtered=computed(()=>venues.value.filter(v=>
   (category.value==='全部'||category.value===v.sport) &&
   (fee.value==='全部价格'||(fee.value==='免费')===(v.price===0)) &&
   (v.name+v.sport+v.location).includes(query.value.trim())))
-const days=computed(()=>Array.from({length:8},(_,i)=>{
+const durations=computed(()=>{
+  const v=chosen.value
+  return v ? Array.from({length:(v.maxMinutes-v.minMinutes)/30+1},(_,i)=>v.minMinutes+30*i) : []
+})
+const days=computed(()=>Array.from({length:1+(chosen.value?.advanceDays ?? 0)},(_,i)=>{
   const dt=new Date(Date.parse(today.value)+i*86400000)
   return {value:dt.toISOString().slice(0,10),label:i===0?'今天':i===1?'明天':'周'+'日一二三四五六'[dt.getUTCDay()]}
 }))
@@ -44,7 +48,7 @@ function choose(v: Venue){
   if(session.staff){ router.push('/admin');return }
   chosen.value=v
   day.value=today.value
-  duration.value=60
+  duration.value=v.minMinutes
   dialog.value=true
 }
 let seq=0
@@ -56,8 +60,9 @@ async function refresh(restoreStart?:string){
   loading.value=true
   availabilityError.value=false
   try {
-    const data=await api<{slots:Slot[]}>('/venues/'+chosen.value.id+'/availability?date='+day.value+'&minutes='+duration.value)
+    const data=await api<{venue:Omit<Venue,"hours">;slots:Slot[]}>('/venues/'+chosen.value.id+'/availability?date='+day.value+'&minutes='+duration.value)
     if(ticket===seq) {
+      chosen.value={...chosen.value,...data.venue}
       slots.value=data.slots
       if(restoreStart) {
         selected.value=data.slots.find(s=>s.start===restoreStart && !s.reason)
@@ -74,7 +79,8 @@ async function reserve(){
   if(!selected.value||!chosen.value) return
   submitting.value=true
   try {
-    await api('/reservations',{venueId:chosen.value.id,start:selected.value.start,minutes:duration.value,expectedAmount:selected.value.amount})
+    await api('/reservations',{venueId:chosen.value.id,start:selected.value.start,minutes:duration.value,expectedAmount:selected.value.amount,
+      expectedPaymentMinutes:chosen.value.paymentMinutes,expectedCancelMinutes:chosen.value.cancelMinutes})
     ElMessage.success(selected.value.amount?'时段已保留，请完成模拟支付':'预约成功')
     dialog.value=false
     await router.push('/orders')
@@ -84,7 +90,7 @@ async function reserve(){
 <template>
   <section class="hero">
     <h1>校园场地预约</h1>
-    <p>可提前 7 天预约，每次 1–2 小时</p>
+    <p>选择场地，查看开放时间与预约规则</p>
     <button @click="$emit('rules')"><BookOpen :size="16"/>查看预约须知 <ChevronRight :size="15"/></button>
   </section>
   <span v-if="today" class="sr-only" aria-live="polite">共 {{filtered.length}} 个场地</span>
@@ -108,16 +114,16 @@ async function reserve(){
   <div class="grid venues">
     <article v-for="v in filtered" :key="v.id" class="venue">
       <button class="photo" @click="choose(v)" :aria-label="'查看'+v.name">
-        <img :src="'/images/'+v.image+'.webp'" :alt="v.name">
+        <img :src="venueImage(v.image)" :alt="v.name">
         <span><House v-if="v.indoor" :size="13"/><Sun v-else :size="14"/>{{v.indoor?'室内':'室外'}}</span>
       </button>
       <div class="body">
         <h3>{{v.name}}</h3>
         <p><MapPin :size="15"/>{{v.location}}</p>
-        <p><Clock3 :size="15"/>{{v.opens.slice(0,5)}} – {{v.closes.slice(0,5)}}
+        <p><Clock3 :size="15"/>{{v.hours.join('、') || '今日休息'}}
           <button v-if="!session.user && v.status==='OPEN'" class="browse-slots" @click="choose(v)">查看时段<ChevronRight :size="13"/></button>
         </p>
-        <div class="bottom"><b>{{yuan(v.price)}}<small v-if="v.price"> / 小时</small></b>
+        <div class="bottom"><b>{{yuan(v.price)}}<small v-if="v.price"> / 小时起</small></b>
           <button class="primary" :disabled="v.status!=='OPEN'" @click="startBooking(v)">{{v.status!=='OPEN'?'暂停预约':session.staff?'管理场地':'立即预约'}}</button>
         </div>
       </div>
@@ -131,15 +137,17 @@ async function reserve(){
   <ElDialog v-model="dialog" :title="chosen?.name" width="660px" class="dialog booking" align-center>
     <template v-if="chosen && today">
       <p class="description">{{chosen.location}} · {{chosen.description}}</p>
+      <small>同场连续预约最多 {{chosen.maxMinutes/60}} 小时。{{chosen.price===0?'免费预约。':'须在 '+chosen.paymentMinutes+' 分钟内且开场前支付。'}}{{chosen.cancelMinutes?'确认后须至少提前 '+chosen.cancelMinutes+' 分钟取消。':'可在开场前取消。'}}</small>
       <h4><CalendarDays :size="16"/>选择日期</h4>
       <div class="days"><button v-for="d in days" :key="d.value" :class="{picked:day===d.value}" :aria-pressed="day===d.value" @click="day=d.value">{{d.label}}<b>{{d.value.slice(5).replace('-','/')}}</b></button></div>
       <h4>预约时长</h4>
-      <div class="durations"><button v-for="m in [60,90,120]" :key="m" :class="{picked:duration===m}" :aria-pressed="duration===m" @click="duration=m">{{m/60}} 小时</button></div>
+      <div class="durations"><button v-for="m in durations" :key="m" :class="{picked:duration===m}" :aria-pressed="duration===m" @click="duration=m">{{m/60}} 小时</button></div>
       <h4>选择开始时间 <small>灰色时段不可选</small></h4>
       <div v-if="loading" class="empty">查询中…</div>
-      <button v-else-if="availabilityError" @click="refresh()">重新查询</button>
+      <button v-else-if="availabilityError" @click="dialog=false;load()">刷新场地并重新选择</button>
+      <p v-else-if="!slots.length">当天无符合时长的开放时段，请更换日期或时长。</p>
       <div class="slots" v-else>
-        <button v-for="s in slots" :key="s.start" :title="s.reason || hour(s.start)+'–'+hour(s.end)" :disabled="!!s.reason" :aria-pressed="selected===s" :class="{picked:selected===s}" @click="selected=s">{{hour(s.start)}}<Check v-if="selected===s" :size="13"/></button>
+        <button v-for="s in slots" :key="s.start" :title="s.reason || hour(s.start)+'–'+hour(s.end)" :disabled="!!s.reason" :aria-pressed="selected===s" :class="{picked:selected===s}" @click="selected=s">{{hour(s.start)}}<small v-if="s.reason">{{s.reason}}</small><Check v-if="selected===s" :size="13"/></button>
       </div>
       <div class="confirm"><div v-if="selected"><b>{{hour(selected.start)}} – {{hour(selected.end)}}　{{yuan(selected.amount)}}</b>
         <small>{{selected.amount?'提交后需完成模拟支付':'提交后立即生效'}}</small></div><span v-else>请选择可用时段</span>
