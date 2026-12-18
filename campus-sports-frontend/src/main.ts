@@ -27,6 +27,8 @@ const router = createRouter({
     { path: '/admin/venues', component: Admin, meta: {staff: true} },
     { path: '/admin/dashboard', component: Admin, meta: {staff: true} },
     { path: '/admin/orders', component: Admin, meta: {staff: true} },
+    { path: '/admin/payments', component: Admin, meta: {staff: true} },
+    { path: '/admin/refunds', component: Admin, meta: {staff: true} },
     { path: '/admin/students', component: Admin, meta: {staff: true, admin: true} },
     { path: '/admin/staff', component: Admin, meta: {staff: true, admin: true} },
     { path: '/admin/roles', component: Admin, meta: {staff: true, admin: true} },

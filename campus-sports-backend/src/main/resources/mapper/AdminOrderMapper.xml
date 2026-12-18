@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.sports.mapper.AdminOrderMapper">
+    <sql id="dateColumn">
+        <choose>
+            <when test="view == 'payments'">COALESCE(p.created_at, p.paid_at)</when>
+            <when test="view == 'refunds'">COALESCE(f.created_at, f.refunded_at)</when>
+            <otherwise>r.start_time</otherwise>
+        </choose>
+    </sql>
+    <!-- 订单按预约分页，支付按每次尝试分页，退款按唯一凭证分页。总数和列表共用授权条件。 -->
+    <sql id="filtered">
+        FROM reservation r JOIN sys_user u ON u.id=r.user_id
+        JOIN venue v ON v.id=r.venue_id JOIN venue_category c ON c.id=v.category_id
+        <if test="finance">
+            <choose>
+                <when test="view == 'orders'">
+                    LEFT JOIN payment_order p ON p.id=(SELECT MAX(id) FROM payment_order WHERE reservation_id=r.id)
+                </when>
+                <otherwise>JOIN payment_order p ON p.reservation_id=r.id</otherwise>
+            </choose>
+            <if test="view != 'refunds'">LEFT</if> JOIN refund_order f ON f.payment_id=p.id
+        </if>
+        <where>
+            <if test="manager != null">
+                AND EXISTS (SELECT 1 FROM venue_manager m WHERE m.venue_id=r.venue_id AND m.user_id=#{manager})
+            </if>
+            <if test="no != null">AND r.reservation_no=#{no}</if>
+            <if test="venueId != null">AND r.venue_id=#{venueId}</if>
+            <if test="keyword != ''">
+                AND (LOCATE(#{keyword},r.reservation_no)>0 OR LOCATE(#{keyword},r.venue_name_snapshot)>0
+                     OR LOCATE(#{keyword},u.real_name)>0 OR LOCATE(#{keyword},u.username)>0
+                     <if test="finance">OR LOCATE(#{keyword},p.payment_no)>0 OR LOCATE(#{keyword},f.refund_no)>0</if>)
+            </if>
+            <if test="status != ''">
+                <choose>
+                    <when test="view == 'payments'">AND p.status=#{status}</when>
+                    <when test="view == 'refunds'">AND f.status=#{status}</when>
+                    <otherwise>
+                        AND r.status=#{status}
+                        <if test="status == 'PENDING_PAYMENT'">AND r.expire_time>#{now}</if>
+                    </otherwise>
+                </choose>
+            </if>
+            <if test="from != null">AND <include refid="dateColumn"/> >= #{from}</if>
+            <if test="until != null">AND <include refid="dateColumn"/> &lt; #{until}</if>
+        </where>
+    </sql>
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="filtered"/>
+    </select>
+    <select id="list" resultType="com.campus.sports.vo.AdminOrder">
+        SELECT r.reservation_no, r.venue_name_snapshot AS name, COALESCE(v.image,c.image) AS image,
+               u.real_name AS student, u.username, r.start_time, r.end_time, r.created_at, r.status,
+        <choose>
+            <when test="finance">
+                r.cancel_reason, r.expire_time,
+                <choose>
+                    <when test="view == 'payments'">p.amount,</when>
+                    <otherwise>r.amount,</otherwise>
+                </choose>
+                p.payment_no, p.status AS payment_status,
+                p.created_at AS payment_created_at, p.paid_at, f.refund_no, f.status AS refund_status,
+                f.amount AS refund_amount, f.created_at AS refund_created_at, f.refunded_at, f.reason AS refund_reason
+            </when>
+            <otherwise>
+                NULL AS cancel_reason, NULL AS expire_time, NULL AS amount, NULL AS payment_no, NULL AS payment_status,
+                NULL AS payment_created_at, NULL AS paid_at, NULL AS refund_no, NULL AS refund_status,
+                NULL AS refund_amount, NULL AS refund_created_at, NULL AS refunded_at, NULL AS refund_reason
+            </otherwise>
+        </choose>
+        <include refid="filtered"/>
+        ORDER BY
+        <choose>
+            <when test="view == 'payments'">p.id</when>
+            <when test="view == 'refunds'">f.id</when>
+            <otherwise>r.id</otherwise>
+        </choose>
+        DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+</mapper>

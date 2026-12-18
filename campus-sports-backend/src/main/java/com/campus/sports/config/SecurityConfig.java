@@ -28,6 +28,7 @@ public class SecurityConfig {
         http.securityMatcher("/api/admin/**").authorizeHttpRequests(a -> a
                 .requestMatchers("/api/admin/auth/session").permitAll()
                 .requestMatchers("/api/admin/categories/**", "/api/admin/activities/**", "/api/admin/users/**", "/api/admin/roles/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/admin/orders/**", "/api/admin/refunds/**").hasRole("ADMIN")
                 .anyRequest().hasAnyRole("ADMIN", "VENUE_MANAGER"));
         return configure(http, accounts, config.getAuthenticationManager(), SessionPortal.ADMIN);
     }

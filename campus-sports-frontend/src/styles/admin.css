@@ -42,6 +42,22 @@
 .admin-content { width: min(1230px, 100%); padding: 32px 4%; margin: 0 auto; }
 .admin-content .heading { margin: 4px 0 24px; }
 .admin-content .heading h1 { font-size: 28px; }
+.admin-content .order-detail-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 11px;
+  min-height: 34px;
+  color: var(--accent);
+  background: var(--tint);
+  border: 1px solid #efb69f;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.admin-content .order-detail-link:hover { background: var(--accent); color: white; border-color: var(--accent); }
 .admin-list {
   background: var(--panel);
   border: 1px solid var(--line);
