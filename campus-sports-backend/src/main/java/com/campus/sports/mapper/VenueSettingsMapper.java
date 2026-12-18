@@ -49,6 +49,17 @@ public interface VenueSettingsMapper {
             """)
     void updateVenue(long id, Details d);
 
+    record Photo(byte[] content) {}
+
+    @Select("SELECT content FROM venue_photo WHERE image_key=#{key}")
+    Photo photo(String key);
+
+    @Delete("DELETE FROM venue_photo WHERE venue_id=#{id}")
+    void removePhoto(long id);
+
+    @Insert("INSERT INTO venue_photo(venue_id,image_key,content) VALUES(#{id},#{key},#{content})")
+    void addPhoto(long id, String key, byte[] content);
+
     @Select("SELECT week_day,start_time,end_time FROM venue_schedule WHERE venue_id=#{id} ORDER BY week_day,start_time")
     List<Weekly> weekly(long id);
 

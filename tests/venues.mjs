@@ -23,6 +23,18 @@ assert.equal((await list())[0].image,'campus')
 await admin(cats+'/'+categoryId,undefined,409,'DELETE')
 await put(admin,path,{...draft,image:'track'},200)
 assert.equal((await list())[0].image,'track')
+// 测试不经浏览器裁剪的直接上传。错误内容不得覆盖已保存的资料或配图。
+const multipart = size => {
+  const body=new FormData()
+  body.append('details',new Blob([JSON.stringify({...draft,name:'不应保存'})],{type:'application/json'}))
+  body.append('photo',new Blob([new Uint8Array(size)],{type:'image/jpeg'}),'test.jpg')
+  return body
+}
+await put(admin,path,multipart(32),400)
+await put(admin,path,multipart(1024*1024+1),413)
+await put(admin,path,{...draft,image:'upload-other-venue'},400)
+assert.equal((await settings()).details.name,draft.name)
+assert.equal((await settings()).details.image,'track')
 assert.equal((await settings()).schedule.weekly.length,7)
 const today=(await guest('venues')).now.slice(0,10)
 const day=n=>new Date(Date.parse(today)+n*86400000).toISOString().slice(0,10)
@@ -47,6 +59,7 @@ try {
   await manager(base+'/1/settings',undefined,403)
   await manager(base,draft,403)
   await put(manager,path,draft,403)
+  await put(manager,path,multipart(32),403)
   await put(manager,path+'/policy',policy,403)
   await put(manager,base+'/1/schedule',schedule,403)
   await put(manager,path+'/prices',prices,403)

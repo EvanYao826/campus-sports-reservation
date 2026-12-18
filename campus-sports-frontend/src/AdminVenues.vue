@@ -7,6 +7,7 @@ import type { Permission } from './admin'
 import { images, type Settings, type Category, type Details } from './venueSettings'
 import VenueCalendar from './VenueCalendar.vue'
 import VenuePrices from './VenuePrices.vue'
+import VenuePhotoPicker from './VenuePhotoPicker.vue'
 
 const props = defineProps<{venues:Venue[]; permissions:Permission[]; busy:boolean}>()
 const emit = defineEmits<{refresh:[]}>()
@@ -22,6 +23,9 @@ const current = ref<Venue>(), settings = ref<Settings>(), details = ref<Details>
 const categories = ref<Category[]>([])
 const blankCategory = () => ({id:0, name:'', image:'badminton'})
 const category = ref(blankCategory())
+const categoryImage = computed(()=>categories.value.find(c=>c.id===details.value?.categoryId)?.image)
+const photo = ref<Blob|null>(null)
+const cropping = ref(false)
 const base = '/admin/venues'
 const fields = [
   ['advanceDays','最多提前天数',0,30,1], ['paymentMinutes','支付期限（分钟）',1,120,1],
@@ -40,6 +44,8 @@ async function fetchCategories() {
 }
 function open(section:Mode, venue?:Venue) {
   run(async()=>{
+    photo.value = null
+    cropping.value = false
     mode.value = section
     current.value = venue
     if (section==='categories' || section==='details') await fetchCategories()
@@ -51,6 +57,7 @@ function open(section:Mode, venue?:Venue) {
   })
 }
 function save() {
+  if (cropping.value) return
   run(async()=>{
     const id = current.value?.id
     const section = mode.value
@@ -61,7 +68,14 @@ function save() {
       ElMessage.success('分类已保存')
     } else {
       if (section==='details') {
-        await api(base+(id?'/'+id:''), details.value!, id?'PUT':'POST')
+        let body: Details | FormData = details.value!
+        if (photo.value) {
+          const form = new FormData()
+          form.append('details', new Blob([JSON.stringify(body)], {type:'application/json'}))
+          form.append('photo', photo.value, 'venue.jpg')
+          body = form
+        }
+        await api(base+(id?'/'+id:''), body, id?'PUT':'POST')
       } else if (settings.value && id) {
         await api(base+'/'+id+'/'+section, settings.value[section], 'PUT')
       }
@@ -151,7 +165,8 @@ function toggle(v:Venue) {
           </div>
           <label>场地位置<input required maxlength="255" v-model.trim="details.location"></label>
           <label>场地简介<textarea maxlength="1000" rows="3" v-model="details.description" placeholder="设施、装备及使用注意事项"></textarea></label>
-          <label>场地配图<select v-model="details.image"><option :value="null">跟随分类</option><option v-for="(title,key) in images" :key="key" :value="key">{{title}}</option></select></label>
+          <VenuePhotoPicker v-model="details.image" v-model:photo="photo" v-model:cropping="cropping"
+            :category-image="categoryImage" :disabled="working" />
         </template>
         <VenueCalendar v-else-if="mode==='schedule' && settings" :schedule="settings.schedule"/>
         <VenuePrices v-else-if="mode==='prices' && settings" :prices="settings.prices"/>
@@ -166,7 +181,7 @@ function toggle(v:Venue) {
         </template>
         <div class="form-end">
           <button class="outline" type="button" :disabled="working" @click="mode==='categories' && category.id ? category=blankCategory() : dialog=false">取消</button>
-          <button class="primary" :disabled="working || busy">{{mode==='categories'?(category.id?'保存分类':'新增分类'):'保存'}}</button>
+          <button class="primary" :disabled="working || busy || cropping">{{mode==='categories'?(category.id?'保存分类':'新增分类'):'保存'}}</button>
         </div>
       </form>
     </ElDialog>

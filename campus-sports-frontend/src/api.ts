@@ -43,10 +43,16 @@ export const useSession = defineStore('session', {
 export async function api<T>(path: string, body?: object, method = body ? 'POST' : 'GET'): Promise<T> {
   const session = useSession()
   const form = body instanceof URLSearchParams
+  const headers = new Headers()
+  if (method !== 'GET') {
+    headers.set('X-CSRF-TOKEN', session.csrf)
+    if (!(body instanceof FormData)) {
+      headers.set('Content-Type', form ? 'application/x-www-form-urlencoded' : 'application/json')
+    }
+  }
   const result = await fetch('/api' + path, {
-    method, headers: method !== 'GET' ? { 'X-CSRF-TOKEN': session.csrf,
-      'Content-Type': form ? 'application/x-www-form-urlencoded' : 'application/json' } : {},
-    body: form ? body.toString() : JSON.stringify(body)
+    method, headers,
+    body: body instanceof FormData ? body : form ? body.toString() : JSON.stringify(body)
   })
   if (!result.ok) {
     if (result.status === 401 && path === '/auth/login') throw Error('账号或密码错误')
@@ -65,7 +71,9 @@ export async function api<T>(path: string, body?: object, method = body ? 'POST'
 export function fail(e: unknown) {
   ElMessage.error(e instanceof Error && !(e instanceof TypeError) ? e.message : '暂时无法连接服务，请重试')
 }
-export const venueImage = (image:string) => '/images/' + image + '.webp'
+export const venueImage = (image:string) => image.startsWith('upload-')
+  ? '/api/venue-photos/' + encodeURIComponent(image)
+  : '/images/' + image + '.webp'
 export const hour = (value: string) => value.slice(11,16)
 export const yuan = (price: number | null) => price === null ? '未定价' : price ? '¥' + Number(price.toFixed(2)) : '免费'
 export const localTime = (stamp: string) => Date.parse(stamp.slice(0,19) + '+08:00')

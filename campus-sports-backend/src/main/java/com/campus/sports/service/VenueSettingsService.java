@@ -12,6 +12,8 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -71,12 +73,23 @@ public class VenueSettingsService {
         if (settings.deleteCategory(id) == 0) throw new ResponseStatusException(CONFLICT, "分类仍有关联场地或已删除");
     }
 
-    public Created venue(MemberVO actor, Long id, Details input) {
+    public Created venue(MemberVO actor, Long id, Details input, MultipartFile photo) {
+        roles.checkAdmin(actor);
+        byte[] content = photo == null ? null : VenuePhoto.validateAndEncode(photo);
         roles.lockAdmin(actor);
         require(input.categoryId() != null && settings.hasCategory(input.categoryId()), "请选择有效分类");
-        if (id != null) lock(id);
+        String previous = null;
+        if (id != null) {
+            lock(id);
+            previous = settings.details(id).image();
+        }
         String image = input.image();
-        require(image == null || IMAGES.contains(image), "请选择有效配图");
+        if (content != null) {
+            image = "upload-" + UUID.randomUUID();
+        } else {
+            // 仅允许沿用本场地已保存的上传图片。
+            require(image == null || IMAGES.contains(image) || image.equals(previous), "请选择有效配图");
+        }
         require(input.indoor() != null && input.description() != null && input.description().length() <= 1000,
                 "请指定室内或室外，简介不超过 1000 字");
         var item = new Details(input.categoryId(), text(input.name(), 128), text(input.location(), 255),
@@ -89,7 +102,11 @@ public class VenueSettingsService {
             }
         } else {
             settings.updateVenue(id, item);
+            if (previous != null && previous.startsWith("upload-") && !previous.equals(image)) {
+                settings.removePhoto(id);
+            }
         }
+        if (content != null) settings.addPhoto(id, image, content);
         return new Created(id);
     }
 

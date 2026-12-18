@@ -6,8 +6,10 @@ import com.campus.sports.service.VenueSettingsService;
 import java.security.Principal;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
+import static org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE;
 
 import static org.springframework.http.HttpStatus.*;
 
@@ -47,12 +49,24 @@ public class VenueSettingsController {
     @PostMapping(value = "/venues", consumes = APPLICATION_JSON_VALUE)
     @ResponseStatus(CREATED)
     Created createVenue(Principal principal, @RequestBody Details item) {
-        return service.venue(accounts.current(principal), null, item);
+        return service.venue(accounts.current(principal), null, item, null);
     }
 
     @PutMapping(value = "/venues/{id}", consumes = APPLICATION_JSON_VALUE)
     Created editVenue(Principal principal, @PathVariable long id, @RequestBody Details item) {
-        return service.venue(accounts.current(principal), id, item);
+        return service.venue(accounts.current(principal), id, item, null);
+    }
+
+    @PostMapping(value = "/venues", consumes = MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(CREATED)
+    Created createWithPhoto(Principal principal, @RequestPart Details details, @RequestPart MultipartFile photo) {
+        return service.venue(accounts.current(principal), null, details, photo);
+    }
+
+    @PutMapping(value = "/venues/{id}", consumes = MULTIPART_FORM_DATA_VALUE)
+    Created editWithPhoto(Principal principal, @PathVariable long id, @RequestPart Details details,
+                          @RequestPart MultipartFile photo) {
+        return service.venue(accounts.current(principal), id, details, photo);
     }
 
     @GetMapping("/venues/{id}/settings")
