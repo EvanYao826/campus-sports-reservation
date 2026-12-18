@@ -24,6 +24,8 @@
 
 - **场地预约**支持篮球、羽毛球、网球和乒乓球。免费场地提交即确认，收费场地先保留时段，支付成功后确认。
 - **活动中心**支持学生申报、管理员审核、驳回修改、限额报名和取消报名。首页展示最近三项尚未开始的活动。
+- **场地管理**支持分类与[本地配图裁剪](docs/场地与规则管理.md#photo)、每周开放时段、特殊日期、分时价格试算和每块场地的预约限制。场馆管理员可分别获授权调整日历与价格。
+- **[管理工作台](http://localhost:8180/#/admin/dashboard)** 支持今日、近 7 天和近 30 天的预约趋势对比、时段热力图、运动类型分布、场地排行和授权范围内的模拟收退款汇总。
 - **管理后台**按角色和负责场地限制数据范围。系统管理员可管理账号、授权场地、配置场馆管理员权限及审核活动。场馆管理员默认只读负责场地及相关订单。
 
 > [!NOTE]
@@ -89,7 +91,7 @@ docker compose logs -f app
 | --- | --- | --- | --- |
 | 学生 | `student` | `Sport123` | [场地预约](http://localhost:8180/) · [我的预约](http://localhost:8180/#/orders) · [活动中心](http://localhost:8180/#/activities) |
 | 系统管理员 | `admin` | `Sport123` | [工作台](http://localhost:8180/#/admin/dashboard) · [账号与授权](docs/第一批后台验收.md) · [活动审核](http://localhost:8180/#/admin/activities) |
-| 场馆管理老师 | `manager` | `Sport123` | [查看东区羽毛球场及订单](http://localhost:8180/#/admin)，默认隐藏支付金额 |
+| 场馆管理老师 | `manager` | `Sport123` | [查看东区羽毛球场及订单](http://localhost:8180/#/admin/venues)，默认隐藏支付金额 |
 
 ### 体验一次收费预约
 
@@ -133,7 +135,7 @@ flowchart TB
 
 | 层次 | 技术选型 | 主要职责 |
 | --- | --- | --- |
-| 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Element Plus | 两端导航、登录弹窗、时段选择、订单与审核界面 |
+| 前端 | Vue 3、TypeScript、Vite、Pinia、Vue Router、Element Plus、ECharts | 管理工作台图表、两端导航、登录弹窗、时段选择、订单与审核界面 |
 | 后端 | Java 17、Spring Boot 3、Spring Security、Maven | 身份认证、权限校验、事务和超时任务 |
 | 业务数据 | MySQL 8.4、MyBatis-Plus、Flyway | 数据迁移、行锁、价格快照和订单记录 |
 | 会话与验证码 | Redis 8、Spring Data Redis、Lettuce、Spring Session、Lua | 跨实例共享会话、验证码单次消费、发送限流 |
@@ -144,7 +146,7 @@ flowchart TB
 
 ### 1. 同一时段只能预约一次
 
-学生可选今天至第 7 天的场地，每半小时一个起点，单次可选 60、90 或 120 分钟。同一学生不能在相同时段预约不同场地，同场地相邻预约的连续时长上限为 2 小时。
+按默认配置，学生可选今天至第 7 天的场地，每半小时一个起点，单次可选 60、90 或 120 分钟。同一学生不能在相同时段预约不同场地，同场地相邻预约的连续时长上限为 2 小时。
 
 提交时，后端在事务内**先锁学生记录，再锁场地记录**，重新校验开放时间、维护、报价和冲突。例如，已有 14:00–15:00 的有效预约时，14:30–15:30 会被拦截，15:00 开始的预约仍可按其他规则校验。
 
@@ -160,7 +162,7 @@ flowchart LR
     Pending -->|支付失败，换单重试| Pending
     Pending -->|到期| Expired["已超时"]
     Pending -->|主动取消| Cancelled["已取消"]
-    Confirmed -->|至少提前 2 小时| Cancelled
+    Confirmed -->|默认至少提前 2 小时| Cancelled
     Cancelled -->|已付款| Refund["全额模拟退款"]
     classDef done fill:#e6ffe4,stroke:#076d0b,color:#003405
     classDef closed fill:#eef1f0,stroke:#677d70,color:#243a2a
@@ -174,7 +176,7 @@ flowchart LR
 - `payment_order` 记录每次支付尝试。失败后新建支付单，原截止时间不变。重复提交同一支付结果直接返回已有状态。
 - `refund_order` 保留退款金额和原因。已付预约取消后原始金额保留，方便核对收款与退款。
 
-付款截止时间取**提交后 10 分钟**和**开场时间**中的较早者。超时任务每轮结束 5 秒后再次扫描，查询空闲时段时也会排除已到期的占位。
+默认付款截止时间取**提交后 10 分钟**和**开场时间**中的较早者。超时任务每轮结束 5 秒后再次扫描，查询空闲时段时也会排除已到期的占位。
 
 [数据库迁移](campus-sports-backend/src/main/resources/db/migration) · [模拟支付入口](campus-sports-backend/src/main/java/com/campus/sports/controller/MockPaymentController.java)
 
@@ -209,6 +211,7 @@ SPORTS_URL=http://127.0.0.1:8181 node tests/demo.mjs
 SPORTS_URL=http://127.0.0.1:8181 node tests/expiry.mjs
 SPORTS_URL=http://127.0.0.1:8181 node tests/activities.mjs
 SPORTS_URL=http://127.0.0.1:8181 node tests/admin.mjs
+SPORTS_URL=http://127.0.0.1:8181 node tests/dashboard.mjs
 node tests/redis-lua.mjs
 
 docker compose -p sports-check stop
@@ -219,6 +222,7 @@ docker compose -p sports-check stop
 | [signup.mjs](tests/signup.mjs) | 手机号和邮箱注册、验证码失效、资料续填与重复提交 |
 | [demo.mjs](tests/demo.mjs) | 同场竞争、跨场冲突、支付重试、重复支付、取消和退款 |
 | [admin.mjs](tests/admin.mjs) | 工作台范围、账号启停、权限撤销、场地隔离及会话失效，临时调整并还原场馆管理员权限 |
+| [dashboard.mjs](tests/dashboard.mjs) | 在 sports-check 隔离库临时写入跨日订单，对比预约量、收退款和管理范围，完成后清理测试流水 |
 | [expiry.mjs](tests/expiry.mjs) | 在 sports-check 内缩短测试订单期限，验证自动关单、时段释放与迟到支付 |
 | [activities.mjs](tests/activities.mjs) | 访客权限、审核、抢最后一个名额及取消报名 |
 | [redis-lua.mjs](tests/redis-lua.mjs) | 过期时间、投递失败清理、IP 滑动窗口 |
@@ -261,13 +265,14 @@ campus-sports-reservation/
 
 | 想了解的内容 | 入口 |
 | --- | --- |
+| 场地分类、配图、开放日历、分时价格与预约限制 | [场地与规则管理](docs/场地与规则管理.md) |
 | 项目背景、角色和交付目标 | [项目规划书](docs/项目规划书.md) · [V1.1 需求基线](docs/V1.1/R-需求文档.md) |
 | 数据模型与开发阶段 | [数据库设计](docs/V1.1/01-数据库设计/D-设计方案.md) · [13 阶段路线图](docs/V1.1/P-实施计划.md) |
 | 预约、支付和活动验收 | [首轮验收](docs/首轮验收.md) · [活动中心与模块借鉴](docs/活动中心与模块借鉴.md) |
 | 真实验证码发送与 Redis 部署 | [验证码注册与资料保护](docs/验证码注册与资料保护.md) |
 | 全部文档 | [文档导航](docs/README.md) |
 
-规划中的维护通知、签到与爽约、预约评价、公告和运营统计仍待完善。当前尚未接入学校学籍系统和真实支付渠道。
+规划中的维护通知、签到与爽约、预约评价、公告和完整运营报表仍待完善。当前尚未接入学校学籍系统和真实支付渠道。
 
 > [!WARNING]
 > 请勿将演示配置直接用于公网。真实部署前需关闭 `demo` 配置，使用独立数据库并更换默认凭据和 `OTP_HMAC_KEY`。联系方式验证只能确认收件能力，无法证明学生身份。
