@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
 const base = process.env.SPORTS_URL || 'http://127.0.0.1:8180'
-export function client() {
+export function client(portal='student') {
   let cookie='', csrf=''
   return async (path, body, expected=200, method=body?'POST':'GET', server=base)=>{
+    if (portal==='admin' && path.startsWith('auth/')) path='admin/'+path
     const form = body instanceof URLSearchParams, upload = body instanceof FormData
     const res = await fetch(server+'/api/'+path,{method,headers:{cookie,'X-CSRF-TOKEN':csrf,
       ...(upload?{}:{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'})},
       body:upload?body:form?body.toString():JSON.stringify(body)})
     const next=res.headers.get('set-cookie')
-    if(next) cookie=next.split(';')[0]
+    if(next?.startsWith(portal.toUpperCase()+'_SESSION=')) cookie=next.split(';')[0]
     const raw=await res.text()
     assert.equal(res.status,expected,path+' '+res.status+' '+raw)
     const data=raw?JSON.parse(raw):null
@@ -16,8 +17,8 @@ export function client() {
     return data
   }
 }
-export async function login(username,register=false) {
-  const request=client()
+export async function login(username,register=false,portal=['admin','manager'].includes(username)?'admin':'student') {
+  const request=client(portal)
   const initial=await request('auth/session')
   const password=register ? 'DemoTest81' : 'Sport123'
   if(register){

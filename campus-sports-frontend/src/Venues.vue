@@ -45,7 +45,6 @@ watch(()=>session.auth, auth=>{
   pendingVenue.value=undefined
 })
 function choose(v: Venue){
-  if(session.staff){ router.push('/admin');return }
   chosen.value=v
   day.value=today.value
   duration.value=v.minMinutes
@@ -124,7 +123,7 @@ async function reserve(){
           <button v-if="!session.user && v.status==='OPEN'" class="browse-slots" @click="choose(v)">查看时段<ChevronRight :size="13"/></button>
         </p>
         <div class="bottom"><b>{{yuan(v.price)}}<small v-if="v.price"> / 小时起</small></b>
-          <button class="primary" :disabled="v.status!=='OPEN'" @click="startBooking(v)">{{v.status!=='OPEN'?'暂停预约':session.staff?'管理场地':'立即预约'}}</button>
+          <button class="primary" :disabled="v.status!=='OPEN'" @click="startBooking(v)">{{v.status!=='OPEN'?'暂停预约':'立即预约'}}</button>
         </div>
       </div>
     </article>
@@ -133,7 +132,7 @@ async function reserve(){
     <button v-if="failed" @click="load">重试</button>
     <button v-else-if="today" @click="query='';category='全部';fee='全部价格'">清空筛选</button>
   </div>
-  <Activities v-if="!session.staff" preview />
+  <Activities preview />
   <ElDialog v-model="dialog" :title="chosen?.name" width="660px" class="dialog booking" align-center>
     <template v-if="chosen && today">
       <p class="description">{{chosen.location}} · {{chosen.description}}</p>

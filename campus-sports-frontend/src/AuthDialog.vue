@@ -12,8 +12,7 @@ const busy = ref(false), username = ref(''), password = ref('')
 const contact = ref(''), code = ref(''), confirmed = ref(false)
 const blank = {username:'',realName:'',studentNo:'',college:'',grade:''}
 const profile = reactive({...blank})
-const title = computed(()=>session.profileRequired ? '完善个人信息' : registering.value ? '注册学生账号' : '登录跃动校园')
-const samples = [{id:'student', label:'学生'}, {id:'admin', label:'系统管理员'}, {id:'manager', label:'场馆管理员'}]
+const title = computed(()=>session.profileRequired ? '完善个人信息' : registering.value ? '注册学生账号' : '学生登录')
 
 watch(() => session.auth, auth => {
   password.value = username.value = contact.value = code.value = ''
@@ -56,8 +55,7 @@ async function submit() {
       }
     }
     session.auth = null
-    if (session.staff) await router.replace(next.startsWith('/admin/') ? next : '/admin/dashboard')
-    else if (next && !next.startsWith('/admin')) await router.push(next)
+    if (next) await router.push(next)
   } catch (e) { fail(e) } finally { busy.value = false }
 }
 
@@ -109,7 +107,9 @@ async function postpone() {
         <button class="switch" :disabled="busy" @click="toggle">{{ registering?'已有账号，返回登录':'还没有账号？注册学生账号' }}</button>
         <section v-if="!registering" class="samples">
           <small>体验账号 · 点击自动填入</small>
-          <div><button v-for="a in samples" :disabled="busy" :key="a.id" @click="username=a.id;password='Sport123'">{{a.label}}</button></div>
+          <div>
+            <button :disabled="busy" @click="username='student';password='Sport123'">学生</button>
+          </div>
         </section>
       </template>
     </section>

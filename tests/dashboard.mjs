@@ -7,7 +7,7 @@ assert.equal(process.env.SPORTS_URL,'http://127.0.0.1:8181')
 const admin=await login('admin'), manager=await login('manager')
 const report=async(user,days)=>(await user('admin/overview?days='+days)).report
 await client()('admin/overview?days=7',undefined,401)
-await (await login('student'))('admin/overview?days=7',undefined,403)
+await (await login('student'))('admin/overview?days=7',undefined,401)
 await admin('admin/overview?days=8',undefined,400)
 assert.equal((await admin('admin/overview')).report,null)
 const db=input=>execFileSync('docker',['compose','-p','sports-check','exec','-T','db','sh','-c',

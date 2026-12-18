@@ -6,7 +6,7 @@ const [a,b,manager,admin] = await Promise.all([login('a'+stamp,true),login('b'+s
 assert.equal((await manager('admin/venues')).length,1)
 assert.equal((await admin('admin/venues')).length,4)
 await manager('admin/venues/2/opening',{open:false},403,'PUT')
-await a('admin/reservations',undefined,403)
+await a('admin/reservations',undefined,401)
 await admin('admin/venues/2/opening',{},400,'PUT')
 await admin('admin/venues/999999/opening',{open:true},404,'PUT')
 const today=(await a('venues')).now.slice(0,10)

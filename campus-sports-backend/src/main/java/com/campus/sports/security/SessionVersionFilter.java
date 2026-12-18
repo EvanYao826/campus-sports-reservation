@@ -11,9 +11,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 public class SessionVersionFilter extends OncePerRequestFilter {
     private final AccountMapper accounts;
+    private final SessionPortal portal;
 
-    public SessionVersionFilter(AccountMapper accounts) {
+    public SessionVersionFilter(AccountMapper accounts, SessionPortal portal) {
         this.accounts = accounts;
+        this.portal = portal;
     }
 
     @Override
@@ -26,6 +28,10 @@ public class SessionVersionFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.isAuthenticated()) {
+            if (!portal.accepts(auth)) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
             // 旧版会话没有版本标记，仅对从未停用或变更角色的账号保持兼容。
             String revision = auth.getAuthorities().stream().map(a -> a.getAuthority())
                     .filter(a -> a.startsWith("REV_")).findFirst().orElse("REV_0");

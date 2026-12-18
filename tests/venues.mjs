@@ -9,7 +9,7 @@ const put=(actor,path,data,status=204)=>actor(path,data,status,'PUT')
 const category={name:'测试分类'+stamp,image:'tennis'}
 const cats='admin/categories', base='admin/venues'
 await guest(cats,undefined,401)
-await student(cats,undefined,403)
+await student(cats,undefined,401)
 const {id:categoryId}=await admin(cats,category,201)
 await admin(cats,category,409)
 await put(admin,cats+'/'+categoryId,{...category,image:'campus'},200)
@@ -49,7 +49,7 @@ const original=(await admin(roles)).roles.find(r=>r.code==='VENUE_MANAGER').perm
 const grant=(permissions,status)=>put(admin,roles+'/VENUE_MANAGER/permissions',{permissions},status)
 const staff={username:'vm'+stamp,password:'Sport123',role:'VENUE_MANAGER',venueIds:[id]}
 await admin('admin/users/staff',staff,201)
-const manager=await login(staff.username)
+const manager=await login(staff.username,false,'admin')
 const rate={dayType:'ALL',startTime:'08:00',endTime:'09:00',effectiveDate:day(2),endDate:day(2),unitPrice:15.01}
 const prices={pricingType:'PAID',rates:[rate,{...rate,startTime:'09:00',endTime:'12:00',unitPrice:20}]}
 try {

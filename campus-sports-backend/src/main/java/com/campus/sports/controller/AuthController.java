@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import static org.springframework.http.HttpStatus.*;
 
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api")
 public class AuthController {
     private final AccountService accounts;
     private final RegistrationService registration;
@@ -30,24 +30,24 @@ public class AuthController {
         this.delivery = delivery;
     }
 
-    @GetMapping("/session")
+    @GetMapping({"/auth/session", "/admin/auth/session"})
     SessionVO session(Principal principal, CsrfToken token, HttpServletRequest request) {
         boolean pending = request.isUserInRole("PENDING");
         return new SessionVO(pending ? null : accounts.viewer(principal), token.getToken(), pending, delivery.demo());
     }
 
-    @PostMapping("/code")
+    @PostMapping("/auth/code")
     CodeReceiptVO send(@RequestBody CodeRequest input, HttpServletRequest request) {
         return registration.send(input.contact(), request.getSession().getId(), request.getRemoteAddr());
     }
 
-    @PostMapping("/register")
+    @PostMapping("/auth/register")
     @ResponseStatus(CREATED)
     void register(@RequestBody RegistrationRequest input, HttpSession session) {
         registration.register(input, session.getId());
     }
 
-    @PostMapping("/profile")
+    @PostMapping("/auth/profile")
     @ResponseStatus(NO_CONTENT)
     void complete(Principal principal, @RequestBody ProfileRequest input,
                   HttpServletRequest request, HttpServletResponse response) {

@@ -19,7 +19,7 @@ const options = await admin(roles)
 const original = options.roles.find(r=>r.code===role).permissions
 const staff = {username:'m'+stamp, password:'AdminTest89', role, venueIds:[1,2]}
 const authenticate = async (status=204) => {
-  const user = client()
+  const user = client('admin')
   await user('auth/session')
   await user('auth/login', new URLSearchParams({username:staff.username,password:staff.password}), status)
   if (status===204) await user('auth/session')
@@ -28,10 +28,11 @@ const authenticate = async (status=204) => {
 const setStatus = (id,status,expected=204) => admin(users+'/'+id+'/status',{status},expected,'PUT')
 const setAccess = (id,role,venueIds,expected=204) => admin(users+'/'+id+'/access',{role,venueIds},expected,'PUT')
 await guest(overview,undefined,401)
-await student(overview,undefined,403)
+await student(overview,undefined,401)
 for (const actor of [student,teacher]) {
-  await actor(users+'?group=students',undefined,403)
-  await actor(roles,undefined,403)
+  const status = actor === student ? 401 : 403
+  await actor(users+'?group=students',undefined,status)
+  await actor(roles,undefined,status)
   await actor(users+'/staff',staff,403)
   await actor(roles+'/VENUE_MANAGER/permissions',{permissions:[]},403,'PUT')
 }

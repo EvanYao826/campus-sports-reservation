@@ -23,6 +23,7 @@ const router = createRouter({
     { path: '/activities', component: Activities },
     { path: '/activities/new', component: () => import('./ActivityForm.vue'), meta: {student: true} },
     { path: '/admin', redirect: '/admin/dashboard' },
+    { path: '/admin/login', component: () => import('./AdminLogin.vue'), meta: {staff: true, guest: true} },
     { path: '/admin/venues', component: Admin, meta: {staff: true} },
     { path: '/admin/dashboard', component: Admin, meta: {staff: true} },
     { path: '/admin/orders', component: Admin, meta: {staff: true} },
@@ -36,29 +37,43 @@ const router = createRouter({
 })
 router.beforeEach(async (to, from) => {
   const session = useSession()
+  const adminPortal = !!to.meta.staff
+  if (adminPortal !== session.adminPortal) {
+    session.$reset()
+    session.adminPortal = adminPortal
+  }
   if (!session.ready) {
     try { await session.refresh() }
-    catch { session.offline = true; return }
+    catch {
+      if (adminPortal === session.adminPortal) session.offline = true
+      return
+    }
     session.offline = false
   }
-  if (session.staff && (!to.meta.staff || (to.meta.admin && session.user?.role !== 'ADMIN'))) {
-    return '/admin/dashboard'
+  if (adminPortal) {
+    if (to.meta.guest) return session.staff ? '/admin/dashboard' : true
+    if (!session.staff) return { path:'/admin/login', query:{next:to.fullPath} }
+    if (to.meta.admin && session.user?.role !== 'ADMIN') return '/admin/dashboard'
+    return
   }
   const activities = to.path === '/activities'
   const personal = activities && (to.query.scope === 'mine' || to.query.scope === 'joined')
   if (to.meta.guest) {
     if (session.user) return '/'
     session.prompt(undefined, '', to.path === '/register')
-    return from.matched.length ? false : '/'
+    return (from.matched.length && !from.meta.staff) ? false : '/'
   }
-  if (!session.user && (to.meta.student || to.meta.staff || personal)) {
-    const hint = to.meta.staff ? '请使用管理账号登录' : to.path === '/orders' ? '登录后查看我的预约'
+  if (!session.user && (to.meta.student || personal)) {
+    const hint = to.path === '/orders' ? '登录后查看我的预约'
       : personal ? (to.query.scope === 'mine' ? '登录后查看我的申报' : '登录后查看我的报名') : '登录后申报校园活动'
     session.prompt(hint, to.fullPath)
     // 保留当前页面和筛选条件，直接打开受限链接时先显示可公开访问的页面。
-    if (from.matched.length) return false
+    if (from.matched.length && !from.meta.staff) return false
     return to.path.startsWith('/activities') ? '/activities' : '/'
   }
-  if (to.meta.staff && !session.staff) return '/'
+})
+router.afterEach((to, _from, failure) => {
+  if (failure) return
+  document.title = to.meta.staff ? '跃动校园 · 管理后台' : '跃动校园 · 体育场地预约'
 })
 createApp(App).use(createPinia()).use(router).mount('#app')

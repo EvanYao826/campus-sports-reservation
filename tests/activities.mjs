@@ -11,8 +11,9 @@ await guest('activities?scope=joined', undefined, 401)
 await guest('reservations/my', undefined, 401)
 await guest('reservations', {}, 401)
 await manager('admin/activities', undefined, 403)
-await a('admin/activities', undefined, 403)
-await admin('activities', undefined, 403)
+await a('admin/activities', undefined, 401)
+assert.deepEqual(await admin('activities'), await guest('activities'))
+await admin('activities?scope=mine', undefined, 401)
 const day = new Date(Date.parse((await a('venues')).now.slice(0,10))+10*86400000).toISOString().slice(0,10)
 const proposal = {title:'测试活动'+stamp,sport:'篮球',organizer:'学生会',leader:'谢同学',location:'西区球场',
   capacity:1, startTime:day+'T15:00', endTime:day+'T17:00',description:'测试活动说明'}

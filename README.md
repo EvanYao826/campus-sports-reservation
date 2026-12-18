@@ -85,7 +85,9 @@ docker compose logs -f app
 <a id="demo"></a>
 ## 🎮 演示账号与体验路径
 
-点击右上角「登录」，选择体验账号即可自动填入。也可以选择「注册」，用手机号或邮箱验证后填写学生资料。
+学生点击右上角「登录」，也可以选择「注册」，用手机号或邮箱验证后填写学生资料。管理人员请直接打开[后台登录页](http://localhost:8180/#/admin/login)。两端均可点击对应的体验账号自动填入。
+
+在同一个浏览器窗口中，可以同时登录一个学生账号和一个管理账号。刷新、退出和登录超时分别生效。同一端的多个标签页仍共用一个账号。首次升级到双端会话后，请刷新原有页面并分别登录。
 
 | 身份 | 账号 | 密码 | 推荐体验 |
 | --- | --- | --- | --- |
@@ -101,7 +103,7 @@ docker compose logs -f app
 
 ### 体验一次活动审核
 
-用普通窗口登录学生账号，用无痕窗口登录管理员账号，避免两个角色共享会话。
+在[学生端](http://localhost:8180/)登录学生账号，在新标签页打开[后台登录页](http://localhost:8180/#/admin/login)，登录系统管理员账号。
 
 1. 学生打开[申报活动](http://localhost:8180/#/activities/new)，填写举办单位、地点、未来时间和人数上限，在「我的申报」查看进度。
 2. 管理员刷新「活动审核」，可填写原因驳回。学生可带回原资料修改后重新提交，旧审核记录保留。
@@ -206,6 +208,7 @@ SPORTS_PORT=8181 docker compose -p sports-check up -d
 docker compose -p sports-check logs -f app
 # 出现 Started SportsApplication 后按 Ctrl+C 退出日志
 
+SPORTS_URL=http://127.0.0.1:8181 node tests/sessions.mjs
 SPORTS_URL=http://127.0.0.1:8181 node tests/signup.mjs
 SPORTS_URL=http://127.0.0.1:8181 node tests/demo.mjs
 SPORTS_URL=http://127.0.0.1:8181 node tests/expiry.mjs
@@ -219,6 +222,7 @@ docker compose -p sports-check stop
 
 | 测试入口 | 主要场景 |
 | --- | --- |
+| [sessions.mjs](tests/sessions.mjs) | 同站双端登录、入口角色校验、Cookie 轮换、CSRF 隔离与独立退出 |
 | [signup.mjs](tests/signup.mjs) | 手机号和邮箱注册、验证码失效、资料续填与重复提交 |
 | [demo.mjs](tests/demo.mjs) | 同场竞争、跨场冲突、支付重试、重复支付、取消和退款 |
 | [admin.mjs](tests/admin.mjs) | 工作台范围、账号启停、权限撤销、场地隔离及会话失效，临时调整并还原场馆管理员权限 |

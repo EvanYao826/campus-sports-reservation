@@ -17,18 +17,20 @@ export interface Order {
 
 export const useSession = defineStore('session', {
   state: () => ({
-    user: null as User | null, csrf: '', ready: false, expired: false, offline: false,
+    adminPortal: false, user: null as User | null, csrf: '', ready: false, expired: false, offline: false,
     profileRequired: false, demoCodes: false,
     auth: null as { hint: string; next: string; registering: boolean } | null,
     offset: 0
   }),
   getters: { staff: s => !!s.user && s.user.role !== 'STUDENT' },
   actions: {
-    prompt(hint = '学生和管理人员请使用账号登录', next = '', registering = false) {
+    prompt(hint = '请使用学生账号登录', next = '', registering = false) {
       this.auth = {hint, next, registering}
     },
     async refresh() {
+      const portal = this.adminPortal
       const data = await api<SessionData>('/auth/session')
+      if (portal !== this.adminPortal) return
       this.user = data.user
       this.csrf = data.csrf
       this.profileRequired = data.profileRequired
@@ -42,6 +44,8 @@ export const useSession = defineStore('session', {
 
 export async function api<T>(path: string, body?: object, method = body ? 'POST' : 'GET'): Promise<T> {
   const session = useSession()
+  const adminPortal = session.adminPortal
+  const endpoint = adminPortal && path.startsWith('/auth/') ? '/admin' + path : path
   const form = body instanceof URLSearchParams
   const headers = new Headers()
   if (method !== 'GET') {
@@ -50,12 +54,13 @@ export async function api<T>(path: string, body?: object, method = body ? 'POST'
       headers.set('Content-Type', form ? 'application/x-www-form-urlencoded' : 'application/json')
     }
   }
-  const result = await fetch('/api' + path, {
+  const result = await fetch('/api' + endpoint, {
     method, headers,
     body: body instanceof FormData ? body : form ? body.toString() : JSON.stringify(body)
   })
+  if (adminPortal !== session.adminPortal) throw Error('已切换登录入口')
   if (!result.ok) {
-    if (result.status === 401 && path === '/auth/login') throw Error('账号或密码错误')
+    if (result.status === 401 && path === '/auth/login') throw Error(adminPortal ? '请检查管理账号和密码' : '请检查学生账号和密码')
     if (result.status === 401 || result.status === 403) {
       if (path !== '/auth/session') await session.refresh()
       if (session.profileRequired) throw Error('请先完成个人资料')
