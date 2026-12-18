@@ -91,3 +91,23 @@
   .admin-list .column small { margin-bottom: 4px; font-size: 12px; }
   .admin-list .tag { font-size: 11px; padding: 3px 5px; margin-left: 5px; }
 }
+
+.venue-form label { display:grid; gap:4px; min-width:0; margin:8px 0; }
+.venue-form :is(input,select,textarea) {
+  padding:7px 10px; border:1px solid var(--control-line); border-radius:6px;
+  background:var(--panel); color:var(--text); width:100%; min-width:0; font:inherit;
+}
+.venue-form .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 16px; }
+.venue-form .bar, .venue-form .form-end { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.venue-form .bar, .venue-form h4 { margin:16px 0 6px; }
+.venue-form .rule-box { padding:12px; background:var(--soft); border-radius:8px; margin-top:12px; }
+.venue-form .rule-box .bar { margin:0; }
+.venue-form .form-end {
+  justify-content:flex-end; padding-top:14px; border-top:1px solid var(--line);
+  margin-top:18px; position:sticky; bottom:0; background:var(--panel); z-index:1;
+}
+@media(max-width:460px) {
+  .venue-form .pair { gap:0 8px; }
+  .venue-form :is(input,select) { padding-inline:4px; font-size:13px; }
+  .venue-form .rule-box .pair { grid-template-columns:1fr; }
+}
