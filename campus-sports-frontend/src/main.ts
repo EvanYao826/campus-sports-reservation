@@ -22,7 +22,8 @@ const router = createRouter({
     { path: '/orders', component: Orders, meta: {student: true} },
     { path: '/activities', component: Activities },
     { path: '/activities/new', component: () => import('./ActivityForm.vue'), meta: {student: true} },
-    { path: '/admin', component: Admin, meta: {staff: true} },
+    { path: '/admin', redirect: '/admin/dashboard' },
+    { path: '/admin/venues', component: Admin, meta: {staff: true} },
     { path: '/admin/dashboard', component: Admin, meta: {staff: true} },
     { path: '/admin/orders', component: Admin, meta: {staff: true} },
     { path: '/admin/students', component: Admin, meta: {staff: true, admin: true} },
@@ -40,10 +41,13 @@ router.beforeEach(async (to, from) => {
     catch { session.offline = true; return }
     session.offline = false
   }
+  if (session.staff && (!to.meta.staff || (to.meta.admin && session.user?.role !== 'ADMIN'))) {
+    return '/admin/dashboard'
+  }
   const activities = to.path === '/activities'
   const personal = activities && (to.query.scope === 'mine' || to.query.scope === 'joined')
   if (to.meta.guest) {
-    if (session.user) return session.staff ? '/admin' : '/'
+    if (session.user) return '/'
     session.prompt(undefined, '', to.path === '/register')
     return from.matched.length ? false : '/'
   }
@@ -56,6 +60,5 @@ router.beforeEach(async (to, from) => {
     return to.path.startsWith('/activities') ? '/activities' : '/'
   }
   if (to.meta.staff && !session.staff) return '/'
-  if ((to.meta.admin && session.user?.role !== 'ADMIN') || ((to.meta.student || activities) && session.staff)) return '/admin'
 })
 createApp(App).use(createPinia()).use(router).mount('#app')

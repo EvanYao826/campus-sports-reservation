@@ -1,5 +1,5 @@
 .topbar.admin-bar { position: sticky; top: 0; }
-.admin-bar .wrap { width: auto; padding-inline: 32px; }
+.admin-bar .header { width: auto; grid-template-columns: auto minmax(0, 1fr); padding: 0 32px; }
 .admin-shell {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
@@ -78,8 +78,8 @@
   .admin-content { padding-block: 22px; }
 }
 @media (max-width: 740px) {
-  .admin-bar .wrap { padding-inline: 4%; }
-  .admin-shell { min-height: calc(100dvh - 96px); }
+  .admin-bar .header { min-height: 58px; padding-inline: 4%; }
+  .admin-shell { min-height: calc(100dvh - 59px); }
   .admin-content .heading { margin: 0 0 16px; }
   .admin-content .heading h1 { font-size: 23px; }
   .admin-list .row { display: grid; grid-template-columns: auto 1fr auto; padding: 16px; gap: 14px 12px; }

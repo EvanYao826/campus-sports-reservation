@@ -17,7 +17,7 @@ const busy = ref(false), failed = ref(false), overview = ref<Overview>()
 const can = (code: Permission) => overview.value?.permissions.includes(code)
 const menu = computed(() => [
   {path:'/admin/dashboard', name:'工作台', icon:LayoutDashboard, visible:true},
-  {path:'/admin', name:'场地管理', icon:Building2, visible:can('VENUE_VIEW'), count:overview.value?.venueCount},
+  {path:'/admin/venues', name:'场地管理', icon:Building2, visible:can('VENUE_VIEW'), count:overview.value?.venueCount},
   {path:'/admin/orders', name:'预约订单', icon:CalendarDays, visible:can('ORDER_VIEW'), count:overview.value?.orderCount},
   {path:'/admin/activities', name:'活动审核', icon:ClipboardCheck, visible:can('ACTIVITY_REVIEW')},
   {path:'/admin/students', name:'学生管理', icon:GraduationCap, visible:can('USER_MANAGE')},
@@ -39,7 +39,7 @@ async function load() {
       await router.replace('/admin/dashboard')
       return
     }
-    if (route.path === '/admin') {
+    if (route.path === '/admin/venues') {
       const items = await api<Venue[]>('/admin/venues')
       if (id === sequence) venues.value = items
     } else if (route.path === '/admin/orders') {
@@ -101,7 +101,7 @@ async function toggle(v:Venue){
       <button class="outline" :disabled="busy" @click="load"><RefreshCw :size="16"/>刷新</button>
     </div>
     <div class="admin-list">
-      <template v-if="route.path==='/admin'">
+      <template v-if="route.path==='/admin/venues'">
         <div v-if="!venues.length" class="empty">{{busy?'加载中…':'暂无可管理的场地'}}</div>
         <article class="row" v-for="v in venues" :key="v.id">
           <img :src="'/images/'+v.image+'.webp'" alt="">

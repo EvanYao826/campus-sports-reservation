@@ -56,7 +56,7 @@ async function submit() {
       }
     }
     session.auth = null
-    if (session.staff) await router.push(next.startsWith('/admin') ? next : '/admin')
+    if (session.staff) await router.replace(next.startsWith('/admin/') ? next : '/admin/dashboard')
     else if (next && !next.startsWith('/admin')) await router.push(next)
   } catch (e) { fail(e) } finally { busy.value = false }
 }

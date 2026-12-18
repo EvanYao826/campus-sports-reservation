@@ -8,7 +8,7 @@ defineEmits<{ refresh: [] }>()
 const cards = computed(() => {
   const data = props.overview
   return [
-    {name:'开放场地', count:data.openVenues, hint:'共 ' + data.venueCount + ' 块场地', path:'/admin'},
+    {name:'开放场地', count:data.openVenues, hint:'共 ' + data.venueCount + ' 块场地', path:'/admin/venues'},
     {name:'今日已预约', count:data.todayConfirmed, hint:'按场地使用日期统计', path:'/admin/orders'},
     {name:'待支付', count:data.pendingPayments, hint:'仅统计未超时的预约', path:'/admin/orders'},
     {name:'待审核活动', count:data.pendingActivities, hint:'查看活动申报', path:'/admin/activities'},

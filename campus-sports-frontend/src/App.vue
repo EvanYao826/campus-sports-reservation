@@ -31,12 +31,11 @@ async function logout() {
 
 <template>
   <header class="topbar" :class="{ 'admin-bar': adminPage }"><div class="wrap header">
-    <RouterLink class="brand" to="/"><img src="/mark.svg" alt="">跃动校园</RouterLink>
-    <nav aria-label="主导航">
+    <RouterLink class="brand" :to="session.staff ? '/admin/dashboard' : '/'"><img src="/mark.svg" alt="">跃动校园</RouterLink>
+    <nav v-if="!session.staff" aria-label="主导航">
       <RouterLink to="/">场地预约</RouterLink>
-      <RouterLink v-if="!session.staff" to="/activities" :class="{current: route.path==='/activities/new'}">活动中心</RouterLink>
-      <RouterLink v-if="session.staff" to="/admin" :class="{current: adminPage}">管理后台</RouterLink>
-      <RouterLink v-else to="/orders">我的预约</RouterLink>
+      <RouterLink to="/activities" :class="{current: route.path==='/activities/new'}">活动中心</RouterLink>
+      <RouterLink to="/orders">我的预约</RouterLink>
     </nav>
     <div class="account" @keydown.esc="menu=false">
       <template v-if="session.user">
@@ -45,8 +44,8 @@ async function logout() {
         <div v-if="menu" class="dropdown"><small>{{session.user.role==='STUDENT'?'学生':session.user.role==='ADMIN'?'系统管理员':'场馆管理员'}}</small><button @click="logout"><LogOut :size="16"/>退出登录</button></div>
       </template>
       <template v-else>
-        <button class="ghost" @click="session.prompt(undefined,'',true)">注册</button>
-        <button class="primary" @click="session.prompt()"><UserRound :size="16"/>登录</button>
+        <button class="ghost" :disabled="!session.ready" @click="session.prompt(undefined,'',true)">注册</button>
+        <button class="primary" :disabled="!session.ready" @click="session.prompt()"><UserRound :size="16"/>登录</button>
       </template>
     </div>
   </div></header>
