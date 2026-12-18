@@ -26,6 +26,7 @@
 - **活动中心**支持学生申报、管理员审核、驳回修改、限额报名和取消报名。首页展示最近三项尚未开始的活动。
 - **场地管理**支持分类与[本地配图裁剪](docs/场地与规则管理.md#photo)、每周开放时段、特殊日期、分时价格试算和每块场地的预约限制。场馆管理员可分别获授权调整日历与价格。
 - **[管理工作台](http://localhost:8180/#/admin/dashboard)** 支持今日、近 7 天和近 30 天的预约趋势对比、时段热力图、运动类型分布、场地排行和授权范围内的模拟收退款汇总。
+- **[订单与财务管理](docs/订单与财务管理.md)** 支持多条件分页查单、支付与退款流水、人工取消、原号重试和操作记录。
 - **管理后台**按角色和负责场地限制数据范围。系统管理员可管理账号、授权场地、配置场馆管理员权限及审核活动。场馆管理员默认只读负责场地及相关订单。
 
 > [!NOTE]
@@ -165,7 +166,7 @@ flowchart LR
     Pending -->|到期| Expired["已超时"]
     Pending -->|主动取消| Cancelled["已取消"]
     Confirmed -->|默认至少提前 2 小时| Cancelled
-    Cancelled -->|已付款| Refund["全额模拟退款"]
+    Cancelled -->|已付款且全退| Refund["登记退款后模拟到账"]
     classDef done fill:#e6ffe4,stroke:#076d0b,color:#003405
     classDef closed fill:#eef1f0,stroke:#677d70,color:#243a2a
     class Confirmed,Refund done
@@ -176,7 +177,7 @@ flowchart LR
 
 - `reservation` 保存预约时段、场地名称和价格快照。免费预约无需支付单。
 - `payment_order` 记录每次支付尝试。失败后新建支付单，原截止时间不变。重复提交同一支付结果直接返回已有状态。
-- `refund_order` 保留退款金额和原因。已付预约取消后原始金额保留，方便核对收款与退款。
+- `refund_order` 保留退款金额、原因和处理状态。学生合规取消已付单时全退，管理员可在开场前选择全退或不退并记录原因。失败后沿用原退款号重试。
 
 默认付款截止时间取**提交后 10 分钟**和**开场时间**中的较早者。超时任务每轮结束 5 秒后再次扫描，查询空闲时段时也会排除已到期的占位。
 
@@ -226,6 +227,7 @@ docker compose -p sports-check stop
 | [signup.mjs](tests/signup.mjs) | 手机号和邮箱注册、验证码失效、资料续填与重复提交 |
 | [demo.mjs](tests/demo.mjs) | 同场竞争、跨场冲突、支付重试、重复支付、取消和退款 |
 | [admin.mjs](tests/admin.mjs) | 工作台范围、账号启停、权限撤销、场地隔离及会话失效，临时调整并还原场馆管理员权限 |
+| [orders.mjs](tests/orders.mjs) | 另用 [sports-orders 隔离库](docs/订单与财务管理.md#隔离验证) 验证人工取消、并发退款、权限与对账 |
 | [dashboard.mjs](tests/dashboard.mjs) | 在 sports-check 隔离库临时写入跨日订单，对比预约量、收退款和管理范围，完成后清理测试流水 |
 | [expiry.mjs](tests/expiry.mjs) | 在 sports-check 内缩短测试订单期限，验证自动关单、时段释放与迟到支付 |
 | [activities.mjs](tests/activities.mjs) | 访客权限、审核、抢最后一个名额及取消报名 |
@@ -269,6 +271,7 @@ campus-sports-reservation/
 
 | 想了解的内容 | 入口 |
 | --- | --- |
+| 预约订单、支付流水、人工取消与退款重试 | [订单与财务管理](docs/订单与财务管理.md) |
 | 场地分类、配图、开放日历、分时价格与预约限制 | [场地与规则管理](docs/场地与规则管理.md) |
 | 项目背景、角色和交付目标 | [项目规划书](docs/项目规划书.md) · [V1.1 需求基线](docs/V1.1/R-需求文档.md) |
 | 数据模型与开发阶段 | [数据库设计](docs/V1.1/01-数据库设计/D-设计方案.md) · [13 阶段路线图](docs/V1.1/P-实施计划.md) |
