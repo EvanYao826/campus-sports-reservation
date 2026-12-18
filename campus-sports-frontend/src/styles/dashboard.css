@@ -1,6 +1,6 @@
 .dashboard { --gap:18px; padding:26px 3.4%; width:min(1380px,100%); font-variant-numeric:tabular-nums; }
 .dashboard .heading { margin:0 0 22px; flex-wrap:wrap; }
-.title,.title small,.tools,.bar,.segments,.metric-name,.key,.task,.recent a,td div { display:flex; align-items:center; }
+.title,.title small,.tools,.bar,.segments,.metric-name,.key,.task,.recent .bar a,td div { display:flex; align-items:center; }
 .title,.tools { gap:14px; }
 .title small { gap:6px; }
 .tools .outline { padding:0 14px; height:38px; }
@@ -67,8 +67,10 @@ h2 { font-size:17px; }
 .task b { margin-left:auto; font-size:16px; }
 .task+.task { border-top:1px solid #eef1f4; }
 .task>svg { color:#91a0ac; }
-.task:hover,.recent a { color:var(--accent); }
-.recent a { font-size:13px; gap:4px; }
+.task:hover,.recent .bar a,.recent td:first-child a:hover { color:var(--accent); }
+.recent .bar a { font-size:13px; gap:4px; }
+.order-action { text-align:right; }
+.recent .student { max-width:140px; white-space:normal; overflow-wrap:anywhere; }
 .table { overflow-x:auto; }
 table { border-collapse:collapse; width:100%; text-align:left; font-size:13px; white-space:nowrap; }
 td,th { padding:11px 14px; }
@@ -124,19 +126,24 @@ td img { flex:none; }
   .key { gap:6px; }
 }
 
+@media(max-width:1100px) {
+  .recent td,.recent th { padding-inline:6px; }
+  .recent td div { min-width:110px; }
+}
 @media(max-width:740px) {
   .recent thead { display:none; }
   .recent tbody { display:block; }
   .recent tr {
     display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 6px;
-    grid-template-areas:"court state" "when when" "student amount"; padding:12px 0;
+    grid-template-areas:"court state" "when amount" "student action"; padding:12px 0;
   }
   .recent td { padding:0; align-self:center; }
   .recent td:first-child { grid-area:court; font-weight:600; }
   .recent td div { min-width:0; }
-  .recent .when { grid-area:when; color:var(--muted); }
+  .recent .when { grid-area:when; color:var(--muted); white-space:normal; }
   .recent .student { grid-area:student; overflow:hidden; text-overflow:ellipsis; }
   .recent .state { grid-area:state; justify-self:end; }
   .recent .amount { grid-area:amount; text-align:right; }
+  .recent .order-action { grid-area:action; }
   .recent img { display:none; }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ArrowUpRight, Building2, CalendarCheck2, CalendarDays, ChevronRight, ClipboardCheck,
-  Clock3, Contact, GraduationCap, RefreshCw, Wallet } from 'lucide-vue-next'
+  Clock3, Contact, FileText, GraduationCap, RefreshCw, Wallet } from 'lucide-vue-next'
 import type { Overview } from './admin'
 import { hour, statusLabel, yuan, venueImage } from './api'
 import { buildCharts } from './dashboard'
@@ -25,7 +25,7 @@ const cards=computed(()=>{
   }
   if(d.venueCount!==null) items.push({name:'开放场地',value:d.openVenues,unit:'块',icon:Building2,color:'teal',path:'/admin/venues',
     hint:'共 '+d.venueCount+' 块 · 暂停 '+(d.venueCount-d.openVenues!)+' 块'})
-  if(r?.finance) items.push({name:'净收款',value:'¥'+money(r.finance.net),unit:'',icon:Wallet,color:'blue',path:'/admin/orders',
+  if(r?.finance) items.push({name:'净收款',value:'¥'+money(r.finance.net),unit:'',icon:Wallet,color:'blue',path:'/admin/payments',
     hint:'收款 ¥'+money(r.finance.receipts)+' · 退款 ¥'+money(r.finance.refunds)})
   if(d.students!==null) items.push({name:'已启用学生',value:d.students,unit:'人',icon:GraduationCap,color:'purple',path:'/admin/students',
     hint:'本期新增 '+r?.newStudents+' 人'})
@@ -125,12 +125,17 @@ const reminders=computed(()=>{
         <div class="bar"><h2>最新预约</h2><RouterLink to="/admin/orders">全部订单 <ChevronRight :size="15"/></RouterLink></div>
         <div v-if="report.latest.length" class="table">
           <table>
-            <thead><tr><th>场地</th><th>预约人</th><th>使用时段</th><th v-if="report.finance">订单金额</th><th>状态</th></tr></thead>
+            <thead><tr><th>场地</th><th>预约人</th><th>使用时段</th><th v-if="report.finance">订单金额</th><th>状态</th><th class="order-action">操作</th></tr></thead>
             <tbody><tr v-for="o in report.latest" :key="o.reservationNo">
-              <td><div><img :src="venueImage(o.image)" alt="">{{o.name}}</div></td><td class="student">{{o.username}}</td>
+              <td><RouterLink :to="{path:'/admin/orders',query:{no:o.reservationNo}}"><div><img :src="venueImage(o.image)" alt="">{{o.name}}</div></RouterLink></td><td class="student">{{o.username}}</td>
               <td class="when">{{o.startTime.slice(0,10)}}　{{hour(o.startTime)}}–{{hour(o.endTime)}}</td>
               <td class="amount" v-if="report.finance">{{yuan(o.amount!)}}</td>
               <td class="state"><span class="tag" :class="o.status">{{statusLabel[o.status]}}</span></td>
+              <td class="order-action">
+                <RouterLink class="order-detail-link" :to="{path:'/admin/orders',query:{no:o.reservationNo}}">
+                  <FileText :size="15" aria-hidden="true"/>订单详情
+                </RouterLink>
+              </td>
             </tr></tbody>
           </table>
         </div>
