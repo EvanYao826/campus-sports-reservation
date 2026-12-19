@@ -36,11 +36,17 @@ public class RoleService {
         if (!actor.admin()) throw new ResponseStatusException(FORBIDDEN, "仅系统管理员可操作");
     }
 
+    // 与账号、角色及管理范围变更互斥，不串行化不同场地的维护。
+    void lockAccess(MemberVO actor) {
+        roles.shareAdministration();
+        if (!roles.activeRole(actor.id(), actor.role())) throw new ResponseStatusException(FORBIDDEN, "管理权限已失效");
+    }
+
     void lockAdmin(MemberVO actor) {
         checkAdmin(actor);
         // 串行处理管理员变更并复核操作者，避免两名管理员并发互相停用。
         roles.lockAdministration();
-        if (!roles.activeAdmin(actor.id())) throw new ResponseStatusException(FORBIDDEN, "管理权限已失效");
+        if (!roles.activeRole(actor.id(), "ADMIN")) throw new ResponseStatusException(FORBIDDEN, "管理权限已失效");
     }
 
     public AccessOptionsVO options(MemberVO actor) {
@@ -58,7 +64,7 @@ public class RoleService {
                 || codes.stream().distinct().count() != codes.size()) {
             throw new ResponseStatusException(BAD_REQUEST, "请核对权限列表");
         }
-        var venueChanges = Set.of("VENUE_OPEN", "VENUE_SCHEDULE", "VENUE_PRICE");
+        var venueChanges = Set.of("VENUE_OPEN", "VENUE_SCHEDULE", "VENUE_PRICE", "VENUE_MAINTAIN");
         if ((!codes.contains("VENUE_VIEW") && codes.stream().anyMatch(venueChanges::contains))
                 || (codes.contains("FINANCE_VIEW") && !codes.contains("ORDER_VIEW"))) {
             throw new ResponseStatusException(BAD_REQUEST, "请同时授予相应的查看权限");

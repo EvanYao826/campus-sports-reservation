@@ -42,11 +42,15 @@ public class ReservationLifecycleService {
     private Reservation lock(String no, Long owner) {
         Reservation order = reservations.lock(no, owner);
         if (order == null) throw new ResponseStatusException(NOT_FOUND, "预约不存在");
-        if (order.status == PENDING_PAYMENT && !now().isBefore(order.expireTime)) {
+        expireIfDue(order, now());
+        return order;
+    }
+
+    void expireIfDue(Reservation order, LocalDateTime time) {
+        if (order.status == PENDING_PAYMENT && !time.isBefore(order.expireTime)) {
             expire(order.id);
             order.status = EXPIRED;
         }
-        return order;
     }
 
     public record Cancellation(ReservationStatus status, String refundNo) {}
@@ -85,12 +89,24 @@ public class ReservationLifecycleService {
         if (manual && ((!full && !"NONE".equals(input.refund())) || (input.simulateFailure() && (!demo || !full)))) {
             throw new ResponseStatusException(BAD_REQUEST, "请核对退款方式和模拟选项");
         }
+        return finishCancellation(actor, order, reason, manual ? "ADMIN_CANCELLED" : "CANCELLED", full);
+    }
+
+    // 仅限维护服务在持有场地锁、预约锁并核实整批均可清退后调用。
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Cancellation cancelForMaintenance(MemberVO actor, Reservation order, String reason) {
+        boolean full = order.status == CONFIRMED && order.amount.signum() > 0;
+        return finishCancellation(actor, order, reason, "MAINTENANCE_CANCELLED", full);
+    }
+
+    private Cancellation finishCancellation(MemberVO actor, Reservation order, String reason, String action, boolean full) {
+        boolean paid = order.status == CONFIRMED && order.amount.signum() > 0;
         if (order.status == PENDING_PAYMENT) payments.closePending(order.id);
         String refundNo = full ? refunds.register(order, reason) : null;
         if (reservations.cancel(order.id, actor.id(), reason) != 1) {
             throw new ResponseStatusException(CONFLICT, "预约状态已变化");
         }
-        reservations.event(order.id, actor.id(), manual ? "ADMIN_CANCELLED" : "CANCELLED", false);
+        reservations.event(order.id, actor.id(), action, false);
         if (paid) reservations.event(order.id, actor.id(), full ? "REFUND_REQUESTED" : "NO_REFUND", true);
         return new Cancellation(CANCELLED, refundNo);
     }

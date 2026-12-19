@@ -21,15 +21,18 @@ public interface RoleMapper {
     @Select("SELECT id, venue_name AS name FROM venue ORDER BY id")
     List<VenueOptionVO> venues();
 
-    @Select("SELECT id FROM sys_role WHERE role_code = 'ADMIN' FOR UPDATE")
-    long lockAdministration();
+    @Select("SELECT id FROM sys_role WHERE role_code = 'ADMIN' FOR SHARE")
+    long shareAdministration();
 
     @Select("""
-            SELECT COUNT(*) FROM sys_user u JOIN sys_user_role ur ON ur.user_id = u.id
-            JOIN sys_role r ON r.id = ur.role_id
-            WHERE u.id = #{id} AND u.status = 'ACTIVE' AND r.role_code = 'ADMIN'
+            SELECT COUNT(*) FROM sys_user u JOIN sys_user_role ur ON ur.user_id=u.id
+            JOIN sys_role r ON r.id=ur.role_id
+            WHERE u.id=#{id} AND u.status='ACTIVE' AND r.role_code=#{role}
             """)
-    boolean activeAdmin(long id);
+    boolean activeRole(long id, String role);
+
+    @Select("SELECT id FROM sys_role WHERE role_code = 'ADMIN' FOR UPDATE")
+    long lockAdministration();
 
     @Delete("DELETE FROM sys_role_permission WHERE role_id = (SELECT id FROM sys_role WHERE role_code = 'VENUE_MANAGER')")
     void clearManagerPermissions();

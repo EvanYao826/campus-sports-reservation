@@ -36,7 +36,7 @@ public class RefundService {
         return no;
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public String simulate(String no, boolean fail) {
         return process(no, null, fail);
     }
