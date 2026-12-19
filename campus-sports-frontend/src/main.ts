@@ -26,6 +26,7 @@ const router = createRouter({
     { path: '/admin/login', component: () => import('./AdminLogin.vue'), meta: {staff: true, guest: true} },
     { path: '/admin/venues', component: Admin, meta: {staff: true} },
     { path: '/admin/dashboard', component: Admin, meta: {staff: true} },
+    { path: '/admin/maintenance', component: Admin, meta: {staff: true} },
     { path: '/admin/orders', component: Admin, meta: {staff: true} },
     { path: '/admin/payments', component: Admin, meta: {staff: true} },
     { path: '/admin/refunds', component: Admin, meta: {staff: true} },

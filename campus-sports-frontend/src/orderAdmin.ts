@@ -19,7 +19,7 @@ export const payments:Record<string,string> = {
 export const refunds:Record<string,string> = { PENDING:'待处理', FAILED:'退款失败', SUCCESS:'已退款' }
 export const actions:Record<string,string> = {
   CREATED:'提交预约', PAID:'支付成功', PAYMENT_FAILED:'支付失败，生成新支付单', EXPIRED:'支付超时，释放时段',
-  CANCELLED:'学生取消', ADMIN_CANCELLED:'管理员取消', REFUND_REQUESTED:'登记全额退款',
+  CANCELLED:'学生取消', ADMIN_CANCELLED:'管理员取消', MAINTENANCE_CANCELLED:'场地维护取消', REFUND_REQUESTED:'登记全额退款',
   NO_REFUND:'保留原收款，不退款', REFUND_FAILED:'模拟退款失败', REFUNDED:'全额退款成功', REFUND_RETRIED:'重试退款成功'
 }
 export const views = {

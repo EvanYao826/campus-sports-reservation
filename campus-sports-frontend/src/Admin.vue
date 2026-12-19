@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { Building2, CalendarDays, Wallet, ReceiptText, ShieldCheck, ClipboardCheck, LayoutDashboard,
-  GraduationCap, Contact, KeyRound } from 'lucide-vue-next'
+  GraduationCap, Contact, KeyRound, Wrench } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import AdminVenues from './AdminVenues.vue'
 import ActivityReview from './ActivityReview.vue'
@@ -10,6 +10,7 @@ import AdminRoles from './AdminRoles.vue'
 import type { Overview, Permission } from './admin'
 import { api, fail, useSession, type Venue } from './api'
 
+const AdminMaintenance = defineAsyncComponent(() => import('./AdminMaintenance.vue'))
 const AdminOrders = defineAsyncComponent(() => import('./AdminOrders.vue'))
 const AdminDashboard = defineAsyncComponent(() => import('./AdminDashboard.vue'))
 const days = ref(7)
@@ -20,6 +21,7 @@ const can = (code: Permission) => overview.value?.permissions.includes(code)
 const menu = computed(() => [
   {path:'/admin/dashboard', name:'工作台', icon:LayoutDashboard, visible:true},
   {path:'/admin/venues', name:'场地管理', icon:Building2, visible:can('VENUE_VIEW'), count:overview.value?.venueCount},
+  {path:'/admin/maintenance', name:'场地维护', icon:Wrench, visible:can('VENUE_MAINTAIN')},
   {path:'/admin/orders', name:'预约订单', icon:CalendarDays, visible:can('ORDER_VIEW'), count:overview.value?.orderCount},
   {path:'/admin/payments', name:'支付记录', icon:Wallet, visible:can('ORDER_VIEW') && can('FINANCE_VIEW')},
   {path:'/admin/refunds', name:'退款记录', icon:ReceiptText, visible:can('ORDER_VIEW') && can('FINANCE_VIEW')},
@@ -90,6 +92,7 @@ watch(() => route.path, () => {
   <AdminRoles v-else-if="route.path==='/admin/roles'"/>
   <ActivityReview v-else-if="route.path==='/admin/activities'"/>
   <AdminVenues v-else-if="route.path==='/admin/venues'" :venues="venues" :permissions="overview.permissions" :busy="busy" @refresh="load"/>
+  <AdminMaintenance v-else-if="route.path==='/admin/maintenance'" @changed="load"/>
   <AdminOrders v-else :key="route.fullPath" :overview="overview" @refresh="load"/>
 </template>
 
