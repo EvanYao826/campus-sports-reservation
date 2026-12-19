@@ -96,7 +96,6 @@ textarea { resize: vertical; line-height: 1.6; }
   .review-filters .outline { padding: 0 7px; flex: 1; font-size: 13px; }
   .sidebar nav { gap: 4px; }
   .sidebar nav button { padding-inline: 5px; justify-content: center; font-size: 13px; }
-  .sidebar nav button span { display: none; }
   .review-filters + .admin-list .row button { grid-column: 2 / -1; justify-self: start; }
 }
 @media (max-width: 540px) {

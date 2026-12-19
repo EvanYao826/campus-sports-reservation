@@ -20,12 +20,12 @@ const busy = ref(false), failed = ref(false), overview = ref<Overview>()
 const can = (code: Permission) => overview.value?.permissions.includes(code)
 const menu = computed(() => [
   {path:'/admin/dashboard', name:'工作台', icon:LayoutDashboard, visible:true},
-  {path:'/admin/venues', name:'场地管理', icon:Building2, visible:can('VENUE_VIEW'), count:overview.value?.venueCount},
+  {path:'/admin/venues', name:'场地管理', icon:Building2, visible:can('VENUE_VIEW')},
   {path:'/admin/maintenance', name:'场地维护', icon:Wrench, visible:can('VENUE_MAINTAIN')},
-  {path:'/admin/orders', name:'预约订单', icon:CalendarDays, visible:can('ORDER_VIEW'), count:overview.value?.orderCount},
+  {path:'/admin/orders', name:'预约订单', icon:CalendarDays, visible:can('ORDER_VIEW')},
   {path:'/admin/payments', name:'支付记录', icon:Wallet, visible:can('ORDER_VIEW') && can('FINANCE_VIEW')},
   {path:'/admin/refunds', name:'退款记录', icon:ReceiptText, visible:can('ORDER_VIEW') && can('FINANCE_VIEW')},
-  {path:'/admin/activities', name:'活动审核', icon:ClipboardCheck, visible:can('ACTIVITY_REVIEW')},
+  {path:'/admin/activities', name:'活动审核', icon:ClipboardCheck, visible:can('ACTIVITY_REVIEW'), count:overview.value?.pendingActivities},
   {path:'/admin/students', name:'学生管理', icon:GraduationCap, visible:can('USER_MANAGE')},
   {path:'/admin/staff', name:'管理人员', icon:Contact, visible:can('USER_MANAGE')},
   {path:'/admin/roles', name:'角色权限', icon:KeyRound, visible:can('ROLE_MANAGE')}
@@ -73,7 +73,9 @@ watch(() => route.path, () => {
       <button v-for="item in menu" :key="item.path" :class="{active: route.path===item.path}"
               :aria-pressed="route.path===item.path" @click="router.push(item.path)">
         <component :is="item.icon" :size="18"/>{{item.name}}
-        <span v-if="item.count != null">{{item.count}}</span>
+        <span v-if="item.count" class="review-count" :aria-label="item.count+' 项待审核'" :title="item.count+' 项待审核'">
+          {{item.count>99?'99+':item.count}}
+        </span>
       </button>
     </nav>
     <div class="scope">
@@ -90,7 +92,7 @@ watch(() => route.path, () => {
   <AdminUsers v-else-if="route.path==='/admin/students' || route.path==='/admin/staff'"
               :key="route.path" :staff="route.path==='/admin/staff'" @changed="load"/>
   <AdminRoles v-else-if="route.path==='/admin/roles'"/>
-  <ActivityReview v-else-if="route.path==='/admin/activities'"/>
+  <ActivityReview v-else-if="route.path==='/admin/activities'" @pending-count="overview.pendingActivities=$event"/>
   <AdminVenues v-else-if="route.path==='/admin/venues'" :venues="venues" :permissions="overview.permissions" :busy="busy" @refresh="load"/>
   <AdminMaintenance v-else-if="route.path==='/admin/maintenance'" @changed="load"/>
   <AdminOrders v-else :key="route.fullPath" :overview="overview" @refresh="load"/>
@@ -98,15 +100,25 @@ watch(() => route.path, () => {
 
 <style scoped>
 .sidebar { overflow-y: auto; }
+.review-count {
+  margin-left:auto; min-width:19px; padding:0 5px; border-radius:12px; background:var(--action);
+  color:white; font-size:12px; font-weight:600; line-height:19px; text-align:center;
+}
 @media (max-width: 970px) {
+  .sidebar nav button { position:relative; }
+  .sidebar .review-count { position:absolute; right:0; top:-5px; min-width:16px; line-height:16px; font-size:11px; }
   .sidebar nav { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(106px, 1fr)); }
 }
 @media (max-width: 740px) {
   .sidebar nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .sidebar.expanded nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sidebar.expanded nav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap:4px; }
   .sidebar nav button { justify-content: center; padding-inline: 3px; }
 }
-@media (max-width: 470px) {
-  .sidebar nav button :deep(svg) { display: none; }
+@media (max-width: 600px) {
+  .sidebar nav button :deep(svg) { display:none; }
+  .sidebar nav button { font-size:13px; padding-inline:0; min-height:40px; }
+}
+@media (max-width: 319px) {
+  .sidebar.expanded nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 </style>

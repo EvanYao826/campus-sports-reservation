@@ -6,6 +6,7 @@ import { api, fail } from './api'
 import { type Activity, cover, reviewLabels, schedule, useActivityClock } from './activity'
 import ActivityInfo from './ActivityInfo.vue'
 
+const emit = defineEmits<{pendingCount:[count:number]}>()
 const items = ref<Activity[]>([]), selected = ref<Activity>()
 const dialog = ref(false), busy = ref(false), failed = ref(false)
 const filter = ref<Activity['status']>('PENDING')
@@ -16,6 +17,7 @@ async function load(){
   busy.value=true
   try {
     items.value=await api<Activity[]>('/admin/activities')
+    emit('pendingCount',items.value.filter(a=>a.status==='PENDING').length)
     failed.value=false
   } catch(e){ failed.value=true; fail(e) } finally { busy.value=false }
 }
