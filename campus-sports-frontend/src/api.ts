@@ -86,3 +86,5 @@ export const localTime = (stamp: string) => Date.parse(stamp.slice(0,19) + '+08:
 export const statusLabel: Record<string,string> = {
   PENDING_PAYMENT:'待支付', CONFIRMED:'已预约', CANCELLED:'已取消', EXPIRED:'已超时', COMPLETED:'已完成', NO_SHOW:'已爽约'
 }
+
+export const refundLabels:Record<string,string>={SUCCESS:'已全额退款',PENDING:'退款处理中',FAILED:'退款失败，待处理'}

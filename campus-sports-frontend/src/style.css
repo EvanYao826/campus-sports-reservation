@@ -4,6 +4,7 @@
 @import './styles/admin.css';
 @import './styles/auth.css';
 @import './styles/activities.css';
+@import './styles/records.css';
 
 /* 公共导航 */
 .wrap { width: min(1200px, 90%); margin: auto; }

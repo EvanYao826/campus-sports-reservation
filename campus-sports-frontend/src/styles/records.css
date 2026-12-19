@@ -1,0 +1,57 @@
+/* 维护、消息和预约共用的筛选与分层详情 */
+.record-panel {
+  background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  box-shadow:var(--surface-shadow); overflow:clip; font-variant-numeric:tabular-nums;
+}
+.record-tabs {
+  display:flex; align-items:stretch; gap:clamp(16px,2.4vw,34px); padding:0 24px;
+  border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:thin;
+}
+.record-tabs button { height:56px; font-size:14px; color:var(--muted); position:relative; }
+.record-tabs button:focus-visible { outline-offset:-3px; }
+.record-tabs button:hover,.record-tabs button[aria-pressed=true] { color:var(--accent); }
+.record-tabs button[aria-pressed=true] { font-weight:700; }
+.record-tabs button[aria-pressed=true]::after {
+  position:absolute; content:''; bottom:0; height:3px; left:0; right:0; background:var(--action); border-radius:3px 3px 0 0;
+}
+.record-tabs small { font-size:12px; color:inherit; background:var(--soft); border-radius:6px; padding:2px 6px; }
+.record-tabs button[aria-pressed=true] small { background:var(--tint); }
+.record-fields {
+  display:grid; grid-template-columns:max-content minmax(0,1fr); gap:10px 18px;
+  margin:16px 0; line-height:1.55; font-size:14px; overflow-wrap:anywhere;
+}
+.record-fields dt { color:var(--muted); }
+.record-fields dd { margin:0; }
+.record-fields .serial { font-family:ui-monospace,monospace; font-size:13px; user-select:all; }
+.record-fold { border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
+.record-fold summary {
+  display:flex; align-items:center; gap:8px; padding:15px 0; font-weight:500; list-style:none; cursor:pointer;
+}
+.record-fold summary::-webkit-details-marker { display:none; }
+.record-fold summary::after {
+  content:''; width:7px; height:7px; border-right:1.5px solid; border-bottom:1.5px solid;
+  transform:rotate(45deg); margin:-4px 4px 0 auto;
+}
+.record-fold[open] summary::after { transform:rotate(225deg); margin-top:4px; }
+.record-fold[open],.record-fold summary:hover { color:var(--text); }
+.record-fold .record-fields { margin-top:0; }
+.record-footer {
+  display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;
+  margin-top:20px; padding-top:16px; border-top:1px solid var(--line);
+}
+.record-result {
+  display:flex; align-items:center; gap:10px; background:var(--soft); color:var(--text);
+  border-radius:10px; padding:16px; font-weight:600; font-size:15px;
+}
+.record-result.success { background:#eaf7f1; color:#146c4c; }
+.record-result.warning { background:#fff3e7; color:#9b4513; }
+.record-result strong { margin-left:auto; font-size:22px; }
+@media(max-width:740px) {
+  .record-tabs { padding:0 14px; gap:14px; }
+  .record-tabs button { height:48px; font-size:13px; }
+  .record-tabs small { display:none; }
+  .reservations .record-tabs,.maintenance .record-tabs { justify-content:space-between; gap:8px; }
+  .record-footer button { padding-inline:14px; }
+  .record-fields { gap:9px 12px; }
+  .record-result { padding:13px; gap:8px; font-size:14px; }
+}
