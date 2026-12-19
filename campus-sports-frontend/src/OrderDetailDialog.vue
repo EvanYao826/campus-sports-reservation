@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElDialog, ElMessage } from 'element-plus'
-import { RotateCcw, Ban } from 'lucide-vue-next'
+import { RotateCcw, Ban, CircleAlert, CheckCircle2 } from 'lucide-vue-next'
 import { api, fail, hour, statusLabel, venueImage } from './api'
 import { actions, payments, price, refunds, stamp, type OrderDetail } from './orderAdmin'
 
@@ -55,7 +55,7 @@ async function submit() {
 </script>
 
 <template>
-  <ElDialog v-model="visible" class="dialog" width="650px" align-center :close-on-click-modal="false"
+  <ElDialog v-model="visible" class="dialog" width="570px" align-center :close-on-click-modal="false"
     :show-close="!busy" :close-on-press-escape="!busy" @closed="emit('close')"
     :title="mode==='cancel'?'人工取消预约':mode==='retry'?'核对退款':'订单详情'">
     <div v-if="loading" class="empty">加载中…</div>
@@ -64,14 +64,16 @@ async function submit() {
         <img :src="venueImage(order.image)" alt="">
         <div><strong>{{order.name}}</strong><span class="tag" :class="order.status">{{statusLabel[order.status]}}</span>
           <div>{{order.startTime.slice(0,10)}}　{{hour(order.startTime)}} – {{hour(order.endTime)}}</div></div>
-        <b v-if="order.amount!=null">{{price(order.amount)}}</b>
+        <b v-if="order.amount!=null && !order.refundNo">{{price(order.amount)}}</b>
       </div>
-      <dl>
-        <dt>预约人</dt><dd>{{order.student}}（{{order.username}}）</dd>
-        <dt>预约号</dt><dd>{{order.reservationNo}}</dd>
-        <dt>下单时间</dt><dd>{{stamp(order.createdAt)}}</dd>
+      <dl class="record-fields">
+        <dt>预约人</dt><dd>{{order.student}} <small>{{order.username}}</small></dd>
+        <template v-if="mode==='cancel'"><dt>预约号</dt><dd class="serial">{{order.reservationNo}}</dd></template>
         <template v-if="order.expireTime && order.status==='PENDING_PAYMENT'">
           <dt>支付截止</dt><dd>{{stamp(order.expireTime)}}</dd>
+        </template>
+        <template v-if="order.paymentStatus==='SUCCESS' && order.status==='CONFIRMED'">
+          <dt>款项状态</dt><dd>已支付</dd>
         </template>
         <template v-if="order.cancelReason"><dt>取消原因</dt><dd>{{order.cancelReason}}</dd></template>
         <template v-if="order.status==='CANCELLED' && order.paymentStatus==='SUCCESS'">
@@ -92,38 +94,45 @@ async function submit() {
           <button class="primary" :disabled="busy || !reason || !refund">确认取消预约</button></footer>
       </form>
       <template v-else>
-        <section v-if="mode==='view' && detail.payments?.length">
-          <h4>支付记录 · {{detail.payments.length}} 笔</h4>
+        <div v-if="order.refundNo" class="record-result" :class="order.refundStatus==='SUCCESS'?'success':'warning'">
+          <CheckCircle2 v-if="order.refundStatus==='SUCCESS'" :size="20"/><CircleAlert v-else :size="20"/>
+          {{refunds[order.refundStatus!]}}<strong>{{price(order.refundAmount!)}}</strong>
+        </div>
+        <details :key="mode" :open="mode==='retry'" class="record-fold">
+          <summary>{{order.refundNo?'订单与退款凭证':'订单信息'}}</summary>
+          <dl class="record-fields">
+            <dt>预约号</dt><dd class="serial">{{order.reservationNo}}</dd>
+            <dt>下单时间</dt><dd>{{stamp(order.createdAt)}}</dd>
+            <template v-if="order.refundNo">
+              <dt>原收款</dt><dd>{{price(order.amount!)}}</dd>
+              <dt>退款单号</dt><dd class="serial">{{order.refundNo}}</dd>
+              <dt>原支付单号</dt><dd class="serial">{{order.paymentNo}}</dd>
+              <dt>登记时间</dt><dd>{{stamp(order.refundCreatedAt)}}</dd>
+              <template v-if="order.refundedAt"><dt>到账时间</dt><dd>{{stamp(order.refundedAt)}}</dd></template>
+              <template v-if="order.refundReason && order.refundReason!==order.cancelReason"><dt>退款原因</dt><dd>{{order.refundReason}}</dd></template>
+            </template>
+          </dl>
+        </details>
+        <details v-if="mode==='view' && detail.payments?.length" class="record-fold">
+          <summary>支付记录 · {{detail.payments.length}} 笔</summary>
           <article v-for="p in detail.payments" :key="p.paymentNo">
             <div><strong>{{payments[p.status]}}　{{price(p.amount)}}</strong>
               <small>{{p.paidAt?'收款':'更新'}}于 {{stamp(p.paidAt || p.updatedAt || p.createdAt)}}</small></div>
             <small>支付单号　{{p.paymentNo}}</small>
           </article>
-        </section>
-        <section v-if="order.refundNo">
-          <h4>退款记录</h4>
-          <dl>
-            <dt>退款状态</dt><dd :class="{alert:detail.canRetry}">{{refunds[order.refundStatus!]}}　{{price(order.refundAmount!)}}</dd>
-            <dt>退款单号</dt><dd>{{order.refundNo}}</dd>
-            <dt>原支付单号</dt><dd>{{order.paymentNo}}</dd>
-            <dt>登记时间</dt><dd>{{stamp(order.refundCreatedAt)}}</dd>
-            <template v-if="order.refundedAt"><dt>到账时间</dt><dd>{{stamp(order.refundedAt)}}</dd></template>
-            <template v-if="order.refundReason!==order.cancelReason"><dt>退款原因</dt><dd>{{order.refundReason}}</dd></template>
-          </dl>
-        </section>
+        </details>
         <template v-if="mode==='retry'">
           <p>将按原退款单全额模拟退款，预约保持已取消。请核对金额与原支付单号。</p>
           <footer><button class="outline" :disabled="busy" @click="mode='view'">返回</button>
             <button class="primary" :disabled="busy" @click="submit">确认重试退款</button></footer>
         </template>
         <template v-else>
-          <section>
-            <h4>操作记录</h4>
-            <small v-if="!detail.events.length">历史订单暂无操作记录</small>
+          <details v-if="detail.events.length" class="record-fold">
+            <summary>操作记录 · {{detail.events.length}} 条</summary>
             <div v-for="(event,i) in detail.events" :key="i" class="event" :class="{failed:event.action.endsWith('FAILED')}">
               <span>{{actions[event.action]}}</span><small>{{event.actor || '系统'}}</small><small>{{stamp(event.occurredAt)}}</small>
             </div>
-          </section>
+          </details>
           <footer v-if="detail.canCancel || detail.canRetry">
             <button class="outline alert" v-if="detail.canCancel" @click="start('cancel')"><Ban :size="16"/>人工取消</button>
             <button class="primary" v-if="detail.canRetry" @click="start('retry')"><RotateCcw :size="16"/>重试退款</button>
@@ -141,26 +150,27 @@ async function submit() {
 .intro img { width:72px; height:52px; object-fit:cover; border-radius:6px; }
 .intro>div { flex:1; min-width:145px; }
 .intro strong,.intro b { font-size:16px; }
-.intro b,.alert { color:var(--accent); }
-dl { display:grid; grid-template-columns:auto 1fr; gap:6px 18px; margin:14px 0; }
-dt { color:var(--muted); }
-dd { margin:0; }
-section,form { border-top:1px solid var(--line); padding-top:14px; margin-top:14px; }
+.intro b { font-size:19px; }
+.alert { color:var(--accent); }
+.record-result { margin-bottom:16px; }
+.record-fold[open] { padding-bottom:10px; }
+.record-fold .record-fields { margin-bottom:4px; }
+form { border-top:1px solid var(--line); padding-top:14px; margin-top:14px; }
 h4 { font-size:15px; margin-bottom:8px; }
 article { margin:6px 0; padding:10px 12px; background:var(--soft); border-radius:6px; }
 article div { justify-content:space-between; gap:2px 12px; }
 .event { display:grid; grid-template-columns:1fr 25% auto; gap:10px; padding:5px 0; }
 .event span::before { content:''; display:inline-block; margin:0 10px 2px 0; width:7px; height:7px; border-radius:50%; background:#229077; }
 .failed span::before { background:var(--action); }
-footer { justify-content:flex-end; margin-top:16px; border-top:1px solid var(--line); padding-top:14px; position:sticky; bottom:0; background:white; }
+footer { justify-content:flex-end; margin-top:6px; border-top:1px solid var(--line); padding-top:14px; position:sticky; bottom:0; background:white; }
 label { display:inline-flex; margin:0 18px 8px 0; gap:4px; cursor:pointer; }
 .demo { display:flex; font-size:13px; color:var(--muted); }
 textarea { width:100%; font:inherit; padding:10px; border-radius:6px; border:1px solid var(--control-line); resize:vertical; margin-bottom:12px; }
 input { accent-color:var(--accent); }
 @media(max-width:540px) {
   .intro img { display:none; }
-  .event { grid-template-columns:1fr auto; gap:0 6px; }
-  .event small:last-child { grid-column:1/-1; }
+  .event { grid-template-columns:1fr auto; gap:0 6px; text-align:left; }
+  .event small:last-child { grid-column:1/-1; padding-left:17px; }
   .event small:nth-child(2) { max-width:110px; }
   small,dl { font-size:12px; }
   dl { column-gap:8px; }

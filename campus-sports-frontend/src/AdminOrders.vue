@@ -48,10 +48,10 @@ async function copyNumber(o:OrderRow) {
 }
 function note(o:OrderRow) {
   if (view==='refunds') return o.refundReason
-  if (view==='payments') return '模拟支付'
+  if (view==='payments') return
   if (o.refundStatus) return refunds[o.refundStatus]
   if (o.paymentStatus==='SUCCESS' && o.status==='CANCELLED') return '不退款'
-  return o.paymentStatus && payments[o.paymentStatus]
+  if (o.status==='CONFIRMED' && o.paymentStatus) return payments[o.paymentStatus]
 }
 const applied = ref(blank())
 const filtered = computed(()=>Object.values(applied.value).some(Boolean))
@@ -199,7 +199,7 @@ onMounted(()=>{
             <th scope="col">场地 / {{config.number}}</th>
             <th scope="col">预约人</th>
             <th scope="col">{{config.time}}</th>
-            <th scope="col" class="extra">{{config.extra}}</th>
+            <th v-if="view!=='orders'" scope="col" class="extra">{{config.extra}}</th>
             <th scope="col" v-if="finance" class="sum">{{config.amount}}</th>
             <th scope="col" class="state">{{config.state}}</th>
             <th scope="col" class="order-action">操作</th>
@@ -224,7 +224,7 @@ onMounted(()=>{
               <small v-if="view==='orders'">{{hour(o.startTime)}} – {{hour(o.endTime)}}</small>
               <small v-else-if="date(o)">{{date(o)?.slice(11,19)}}</small>
             </td>
-            <td class="extra" :data-label="config.extra">
+            <td v-if="view!=='orders'" class="extra" :data-label="config.extra">
               <template v-if="extra(o)">
                 <span>{{extra(o)?.slice(0,10)}}</span><small>{{extra(o)?.slice(11,19)}}</small>
               </template>
