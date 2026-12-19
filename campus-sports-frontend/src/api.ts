@@ -21,7 +21,7 @@ export const useSession = defineStore('session', {
     adminPortal: false, user: null as User | null, csrf: '', ready: false, expired: false, offline: false,
     profileRequired: false, demoCodes: false,
     auth: null as { hint: string; next: string; registering: boolean } | null,
-    offset: 0
+    unread: 0, offset: 0
   }),
   getters: { staff: s => !!s.user && s.user.role !== 'STUDENT' },
   actions: {

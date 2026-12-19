@@ -19,6 +19,7 @@ const router = createRouter({
     { path: '/', component: Venues },
     { path: '/login', component: Venues, meta: {guest: true} },
     { path: '/register', component: Venues, meta: {guest: true} },
+    { path: '/notices', component: () => import('./Notices.vue'), meta: {student: true} },
     { path: '/orders', component: Orders, meta: {student: true} },
     { path: '/activities', component: Activities },
     { path: '/activities/new', component: () => import('./ActivityForm.vue'), meta: {student: true} },
@@ -67,7 +68,7 @@ router.beforeEach(async (to, from) => {
     return (from.matched.length && !from.meta.staff) ? false : '/'
   }
   if (!session.user && (to.meta.student || personal)) {
-    const hint = to.path === '/orders' ? '登录后查看我的预约'
+    const hint = to.path === '/notices' ? '登录后查看我的消息' : to.path === '/orders' ? '登录后查看我的预约'
       : personal ? (to.query.scope === 'mine' ? '登录后查看我的申报' : '登录后查看我的报名') : '登录后申报校园活动'
     session.prompt(hint, to.fullPath)
     // 保留当前页面和筛选条件，直接打开受限链接时先显示可公开访问的页面。

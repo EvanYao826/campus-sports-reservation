@@ -9,6 +9,16 @@ import AuthDialog from './AuthDialog.vue'
 const session = useSession(), router = useRouter(), route = useRoute()
 const adminPage = computed(() => route.meta.staff && session.staff)
 const menu = ref(false), rules = ref(false)
+watch([() => session.user?.id, () => route.path], async ([id,path], _, onCleanup) => {
+  if (session.user?.role !== 'STUDENT') { session.unread = 0; return }
+  if (path === '/notices') return
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const unread = await api<number>('/notices/unread')
+    if (current && id === session.user?.id) session.unread = unread
+  } catch { /* 消息页可单独刷新，计数失败不打断预约 */ }
+}, {immediate:true})
 watch(() => session.adminPortal, () => {
   menu.value = rules.value = false
 })
@@ -44,6 +54,7 @@ async function logout() {
       <RouterLink to="/">场地预约</RouterLink>
       <RouterLink to="/activities" :class="{current: route.path==='/activities/new'}">活动中心</RouterLink>
       <RouterLink to="/orders">我的预约</RouterLink>
+      <RouterLink v-if="session.user?.role==='STUDENT'" to="/notices">消息<span v-if="session.unread" class="unread">{{session.unread}}</span></RouterLink>
     </nav>
     <div class="account" @keydown.esc="menu=false">
       <template v-if="session.user">
@@ -72,3 +83,7 @@ async function logout() {
   </ElDialog>
   <AuthDialog v-if="!session.adminPortal"/>
 </template>
+
+<style scoped>
+.unread { padding:2px 5px; margin-left:4px; border-radius:10px; background:var(--action); color:white; font-size:11px; }
+</style>
