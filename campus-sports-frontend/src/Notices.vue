@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import StudentReceiptDialog from './StudentReceiptDialog.vue'
 import { Bell, CalendarX2, ChevronRight, RefreshCw } from 'lucide-vue-next'
-import { type Order, api, fail, hour, useSession } from './api'
+import { type Order, api, fail, localTime, hour, useSession } from './api'
 
 interface Notice {
   id:number; reservationNo:string; venueName:string; startTime:string; endTime:string
-  reason:string; createdAt:string; readAt:string|null
+  kind:string; reason:string; createdAt:string; readAt:string|null
+}
+const titles:Record<string,string> = {
+  UPCOMING:'即将开场', MAINTENANCE:'预约已取消', MAINTENANCE_REFUNDED:'维护取消 · 已退款',
+  ADMIN_CANCELLED:'管理员取消预约', REFUNDED:'模拟退款已到账', COMPLETED:'已核实到场', NO_SHOW:'已标记爽约',
+  CORRECTED_COMPLETED:'已更正为完成', CORRECTED_NO_SHOW:'已更正为爽约'
 }
 const session = useSession()
 const receipt = ref<Order>()
@@ -22,14 +27,20 @@ async function load() {
   } catch (e) { failed.value = true; fail(e) }
   finally { busy.value = false }
 }
-onMounted(load)
+function refresh() {
+  if (!document.hidden && !busy.value && !receipt.value && !failed.value) load()
+}
+onMounted(()=>{ load(); window.addEventListener('focus',refresh) })
+const timer=setInterval(refresh,30000)
+onUnmounted(()=>{ clearInterval(timer); window.removeEventListener('focus',refresh) })
 async function view(no:string, notice?:Notice) {
   if (busy.value) return
   busy.value = true
   try {
-    const orders = await api<Order[]>('/reservations/my')
-    const order = orders.find(o => o.reservationNo === no && o.status === 'CANCELLED')
-    if (!order) throw Error('未找到该订单的取消记录')
+    const {items:orders,now}=await api<{items:Order[];now:string}>('/reservations/mine')
+    session.offset=localTime(now)-Date.now()
+    const order = orders.find(o => o.reservationNo === no)
+    if (!order) throw Error('未找到该预约订单')
     // 刷新期间关闭弹窗时，忽略迟到的响应。
     if (!notice && receipt.value?.reservationNo !== no) return
     receipt.value = order
@@ -58,11 +69,11 @@ async function view(no:string, notice?:Notice) {
         <Bell :size="30"/>{{busy?'正在加载…':failed?'加载失败，请刷新':unreadOnly?'没有未读消息':'暂无消息'}}
       </div>
       <button v-for="n in failed ? [] : visible" :key="n.id" class="notice" :class="{unread:!n.readAt}" :disabled="busy" aria-haspopup="dialog" @click="view(n.reservationNo,n)">
-        <span class="symbol"><CalendarX2 :size="21"/></span>
+        <span class="symbol"><CalendarX2 v-if="n.kind.startsWith('MAINTENANCE') || n.kind==='ADMIN_CANCELLED'" :size="21"/><Bell v-else :size="21"/></span>
         <span class="content">
-          <strong>{{n.venueName}}<span>预约已取消</span><i v-if="!n.readAt">未读</i></strong>
+          <strong>{{n.venueName}}<span>{{n.kind==='UPCOMING' && localTime(n.startTime)<=Date.now()+session.offset?'请及时签到':titles[n.kind]}}</span><i v-if="!n.readAt">未读</i></strong>
           <span class="period">{{n.startTime.slice(0,10)}}　{{hour(n.startTime)}} – {{hour(n.endTime)}}</span>
-          <span class="notice-reason">维护原因　{{n.reason}}</span>
+          <span class="notice-reason">{{n.kind.startsWith('MAINTENANCE')?'维护原因　':n.kind.startsWith('CORRECTED')?'更正原因　':''}}{{n.reason}}</span>
         </span>
         <span class="end">
           <time :datetime="n.createdAt">{{n.createdAt.slice(0,16).replace('T',' ')}}</time>
@@ -70,7 +81,7 @@ async function view(no:string, notice?:Notice) {
         </span>
       </button>
     </div>
-    <StudentReceiptDialog v-if="receipt" :order="receipt" :loading="busy"
+    <StudentReceiptDialog v-if="receipt" from-notice @signed="load" :order="receipt" :loading="busy"
                           @refresh="view(receipt.reservationNo)" @close="receipt=undefined"/>
   </section>
 </template>

@@ -9,15 +9,28 @@ import AuthDialog from './AuthDialog.vue'
 const session = useSession(), router = useRouter(), route = useRoute()
 const adminPage = computed(() => route.meta.staff && session.staff)
 const menu = ref(false), rules = ref(false)
-watch([() => session.user?.id, () => route.path], async ([id,path], _, onCleanup) => {
+watch([() => session.user?.id, () => route.path], ([id,path], _, onCleanup) => {
   if (session.user?.role !== 'STUDENT') { session.unread = 0; return }
   if (path === '/notices') return
   let current = true
-  onCleanup(() => { current = false })
-  try {
-    const unread = await api<number>('/notices/unread')
-    if (current && id === session.user?.id) session.unread = unread
-  } catch { /* 消息页可单独刷新，计数失败不打断预约 */ }
+  let loading = false
+  async function refreshUnread() {
+    if (document.hidden || loading) return
+    loading = true
+    try {
+      const unread = await api<number>('/notices/unread')
+      if (current && id === session.user?.id) session.unread = unread
+    } catch { /* 计数失败不打断预约 */ }
+    finally { loading = false }
+  }
+  refreshUnread()
+  window.addEventListener('focus',refreshUnread)
+  const timer = setInterval(refreshUnread, 30000)
+  onCleanup(() => {
+    current = false
+    clearInterval(timer)
+    window.removeEventListener('focus',refreshUnread)
+  })
 }, {immediate:true})
 watch(() => session.adminPortal, () => {
   menu.value = rules.value = false
@@ -79,7 +92,8 @@ async function logout() {
     <div class="rules"><p><BookOpen :size="18"/>校园体育场地使用规则</p>
     <b>01　预约时间</b><p>每半小时一个起点。可预约日期和时长以各场地为准，同场相邻预约合并计算连续时长。</p>
     <b>02　支付与占位</b><p>免费场地提交即生效。收费场地请在订单倒计时结束前完成模拟支付，逾期自动释放。演示不会扣款。</p>
-    <b>03　取消预约</b><p>未付款可随时取消。已确认预约按下单时的场地规则提前取消，已付款项全额模拟退回。</p></div>
+    <b>03　取消预约</b><p>未付款可随时取消。已确认预约按下单时的场地规则提前取消，已付款项全额模拟退回。</p>
+    <b>04　到场签到</b><p>开场前 15 分钟至开场后 15 分钟内，请在场地范围内定位签到一次。签到后不可取消。错过截止时间请在场次结束前联系工作人员补签。</p></div>
   </ElDialog>
   <AuthDialog v-if="!session.adminPortal"/>
 </template>

@@ -138,8 +138,10 @@ main > .categories { margin-bottom: 22px; }
   color: #1e694d;
   background: #e6f4ec;
 }
-.tag:is(.CANCELLED, .EXPIRED, .closed) { background: var(--soft); color: var(--muted); }
-.tag.PENDING_PAYMENT { color: #864300; background: #fff1d8; }
+.tag:is(.CANCELLED, .EXPIRED, .ARCHIVED, .closed) { background: var(--soft); color: var(--muted); }
+.tag.NO_SHOW { color:#ac3024; background:#ffedeb; }
+.tag.CHECKIN_DUE { color:#275ba3; background:#ebf3ff; }
+.tag:is(.PENDING_PAYMENT,.VERIFY,.CHECKIN_LATE) { color: #864300; background: #fff1d8; }
 
 @media (max-width: 1120px) {
   .wrap { width: 94%; }
