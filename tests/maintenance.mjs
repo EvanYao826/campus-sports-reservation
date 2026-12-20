@@ -27,7 +27,7 @@ const notice = user => user('notices/my')
 const confirm = async (user,draft) => save(user,{...draft,...await preview(user,draft)})
 const list = (user=admin) => user(base)
 const originalPrices = (await admin('admin/venues/1/settings')).prices
-const price = data => put(admin,'admin/venues/1/prices',data)
+const price = async data => put(admin,'admin/venues/1/prices',{...data,revision:(await admin('admin/venues/1/settings')).prices.revision})
 const orderId = no => {
   assert.match(no,/^[a-f0-9]{32}$/)
   const id = db("SELECT id FROM reservation WHERE reservation_no='"+no+"';")

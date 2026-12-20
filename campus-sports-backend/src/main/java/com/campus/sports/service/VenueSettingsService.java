@@ -126,8 +126,13 @@ public class VenueSettingsService {
         check(actor, id, "VENUE_VIEW");
         var details = settings.details(id);
         if (details == null) throw new ResponseStatusException(NOT_FOUND, "场地不存在");
-        return new Configuration(details, new Calendar(settings.weekly(id), settings.special(id)),
-                new Prices(settings.pricingType(id), settings.rates(id)), settings.policy(id));
+        var revisions = settings.revisions(id);
+        return new Configuration(details, new Calendar(revisions.scheduleRevision(), settings.weekly(id), settings.special(id)),
+                new Prices(revisions.pricesRevision(), settings.pricingType(id), settings.rates(id)), settings.policy(id));
+    }
+
+    private static void checkRevision(int updated) {
+        if (updated != 1) throw new ResponseStatusException(CONFLICT, "配置已被修改，请核对最新值后再保存");
     }
 
     private static boolean aligned(LocalTime time) {
@@ -171,6 +176,7 @@ public class VenueSettingsService {
             require(s != null && date(s.specialDate()) && dates.add(s.specialDate()), "特殊日期无效或重复");
             if (s.startTime() != null || s.endTime() != null) interval(s.startTime(), s.endTime());
         }
+        checkRevision(settings.advanceSchedule(id, input.revision()));
         settings.clearWeekly(id);
         settings.clearSpecial(id);
         weekly.forEach(w -> settings.addWeekly(id, w));
@@ -209,7 +215,7 @@ public class VenueSettingsService {
                     && r.unitPrice().compareTo(new BigDecimal("999999.99")) <= 0, "小时单价须为 0.01 至 999999.99 元，最多两位小数");
             for (int j = 0; j < i; j++) require(!overlap(r, rates.get(j)), "同一时段不能命中多条价格规则");
         }
-        settings.updatePricingType(id, input.pricingType());
+        checkRevision(settings.updatePricingType(id, input.pricingType(), input.revision()));
         settings.clearRates(id);
         rates.forEach(r -> settings.addRate(id, r));
     }
@@ -225,6 +231,6 @@ public class VenueSettingsService {
                 && within(p.cancelMinutes(), 0, 10080), "请检查提前预约天数、支付和取消期限");
         require(within(p.minMinutes(), 30, 720) && within(p.maxMinutes(), p.minMinutes(), 720)
                 && p.minMinutes() % 30 == 0 && p.maxMinutes() % 30 == 0, "时长须为 30 分钟的倍数，范围 30–720 分钟且最短不能大于最长");
-        settings.updatePolicy(id, p);
+        checkRevision(settings.updatePolicy(id, p));
     }
 }

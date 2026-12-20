@@ -60,6 +60,14 @@ public interface VenueSettingsMapper {
     @Insert("INSERT INTO venue_photo(venue_id,image_key,content) VALUES(#{id},#{key},#{content})")
     void addPhoto(long id, String key, byte[] content);
 
+    record Revisions(int scheduleRevision, int pricesRevision) {}
+
+    @Select("SELECT schedule_revision,prices_revision FROM venue WHERE id=#{id}")
+    Revisions revisions(long id);
+
+    @Update("UPDATE venue SET schedule_revision=schedule_revision+1 WHERE id=#{id} AND schedule_revision=#{revision}")
+    int advanceSchedule(long id, Integer revision);
+
     @Select("SELECT week_day,start_time,end_time FROM venue_schedule WHERE venue_id=#{id} ORDER BY week_day,start_time")
     List<Weekly> weekly(long id);
 
@@ -93,8 +101,8 @@ public interface VenueSettingsMapper {
             """)
     List<Rate> rates(long id);
 
-    @Update("UPDATE venue SET pricing_type=#{type} WHERE id=#{id}")
-    void updatePricingType(long id, String type);
+    @Update("UPDATE venue SET pricing_type=#{type},prices_revision=prices_revision+1 WHERE id=#{id} AND prices_revision=#{revision}")
+    int updatePricingType(long id, String type, Integer revision);
 
     @Delete("DELETE FROM venue_price_rule WHERE venue_id=#{id}")
     void clearRates(long id);
@@ -105,12 +113,13 @@ public interface VenueSettingsMapper {
             """)
     void addRate(long id, Rate r);
 
-    @Select("SELECT advance_days,min_minutes,max_minutes,payment_minutes,cancel_minutes FROM venue WHERE id=#{id}")
+    @Select("SELECT policy_revision AS revision,advance_days,min_minutes,max_minutes,payment_minutes,cancel_minutes FROM venue WHERE id=#{id}")
     Policy policy(long id);
 
     @Update("""
             UPDATE venue SET advance_days=#{p.advanceDays},min_minutes=#{p.minMinutes},max_minutes=#{p.maxMinutes},
-                payment_minutes=#{p.paymentMinutes},cancel_minutes=#{p.cancelMinutes} WHERE id=#{id}
+                payment_minutes=#{p.paymentMinutes},cancel_minutes=#{p.cancelMinutes},policy_revision=policy_revision+1
+            WHERE id=#{id} AND policy_revision=#{p.revision}
             """)
-    void updatePolicy(long id, Policy p);
+    int updatePolicy(long id, Policy p);
 }

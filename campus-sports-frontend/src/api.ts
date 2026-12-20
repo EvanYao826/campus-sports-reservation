@@ -49,7 +49,11 @@ export const useSession = defineStore('session', {
   }
 })
 
-export async function api<T>(path: string, body?: object, method = body ? 'POST' : 'GET'): Promise<T> {
+export class ApiError extends Error {
+  constructor(readonly status:number, message:string) { super(message) }
+}
+
+export async function api<T>(path: string, body?: object, method = body ? 'POST' : 'GET', signal?:AbortSignal): Promise<T> {
   const session = useSession()
   const adminPortal = session.adminPortal
   const endpoint = adminPortal && path.startsWith('/auth/') ? '/admin' + path : path
@@ -62,7 +66,7 @@ export async function api<T>(path: string, body?: object, method = body ? 'POST'
     }
   }
   const result = await fetch('/api' + endpoint, {
-    method, headers,
+    method, headers, signal,
     body: body instanceof FormData ? body : form ? body.toString() : JSON.stringify(body)
   })
   if (adminPortal !== session.adminPortal) throw Error('已切换登录入口')
@@ -72,10 +76,10 @@ export async function api<T>(path: string, body?: object, method = body ? 'POST'
       if (path !== '/auth/session') await session.refresh()
       if (session.profileRequired) throw Error('请先完成个人资料')
       if (!session.user) session.expired = true
-      throw Error(session.user ? '无操作权限，请刷新重试' : '请重新登录后继续')
+      throw new ApiError(result.status, session.user ? '无操作权限，请刷新重试' : '请重新登录后继续')
     }
     const data = await result.json().catch(() => null)
-    throw Error(data?.message || '操作未完成，请稍后重试')
+    throw new ApiError(result.status, data?.message || '操作未完成，请稍后重试')
   }
   return result.headers.get('content-type')?.includes('application/json') ? result.json() : undefined as T
 }

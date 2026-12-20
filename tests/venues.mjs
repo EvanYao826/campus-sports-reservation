@@ -39,12 +39,12 @@ assert.equal((await settings()).details.image,'track')
 assert.equal((await settings()).schedule.weekly.length,7)
 const today=(await guest('venues')).now.slice(0,10)
 const day=n=>new Date(Date.parse(today)+n*86400000).toISOString().slice(0,10)
-const schedule={weekly:Array.from({length:7},(_,i)=>({weekDay:i+1,startTime:'08:00',endTime:'12:00'})),
+const schedule={revision:0,weekly:Array.from({length:7},(_,i)=>({weekDay:i+1,startTime:'08:00',endTime:'12:00'})),
   special:[{specialDate:day(1),startTime:null,endTime:null},{specialDate:day(2),startTime:'08:30',endTime:'11:00'}]}
 const weekday=new Date(today).getUTCDay()||7
 schedule.weekly.push({weekDay:weekday,startTime:'14:00',endTime:'15:00'},
   {weekDay:weekday,startTime:'15:00',endTime:'16:00'})
-const policy={advanceDays:10,minMinutes:30,maxMinutes:90,paymentMinutes:25,cancelMinutes:15}
+const policy={revision:0,advanceDays:10,minMinutes:30,maxMinutes:90,paymentMinutes:25,cancelMinutes:15}
 const roles='admin/roles'
 const original=(await admin(roles)).roles.find(r=>r.code==='VENUE_MANAGER').permissions
 const grant=(permissions,status)=>put(admin,roles+'/VENUE_MANAGER/permissions',{permissions},status)
@@ -52,7 +52,7 @@ const staff={username:'vm'+stamp,password:'Sport123',role:'VENUE_MANAGER',venueI
 await admin('admin/users/staff',staff,201)
 const manager=await login(staff.username,false,'admin')
 const rate={dayType:'ALL',startTime:'08:00',endTime:'09:00',effectiveDate:day(2),endDate:day(2),unitPrice:15.01}
-const prices={pricingType:'PAID',rates:[rate,{...rate,startTime:'09:00',endTime:'12:00',unitPrice:20}]}
+const prices={revision:0,pricingType:'PAID',rates:[rate,{...rate,startTime:'09:00',endTime:'12:00',unitPrice:20}]}
 try {
   const area={latitude:31.2,longitude:121.4,radius:100}
   await put(admin,path+'/opening',{open:true},409)
@@ -94,7 +94,11 @@ await put(admin,path+'/prices',{...prices,rates:[rate,rate]},400)
 await put(admin,path+'/prices',{...prices,rates:[{...rate,unitPrice:-1}]},400)
 await put(admin,path+'/policy',{...policy,minMinutes:120},400)
 await put(admin,path+'/policy',policy)
-assert.deepEqual((await settings()).policy,policy)
+assert.deepEqual((await settings()).policy,{...policy,revision:1})
+await put(admin,path+'/schedule',{...schedule,special:[]},409)
+await put(admin,path+'/prices',prices,409)
+await put(admin,path+'/policy',policy,409)
+assert.equal((await settings()).schedule.special.length,2)
 await put(admin,path+'/opening',{open:true},200)
 const slots=async(n,mins=60,status=200)=>(await guest('venues/'+id+'/availability?date='+day(n)+'&minutes='+mins,undefined,status)).slots
 assert.equal((await slots(1)).length,0)
@@ -123,9 +127,9 @@ await put(admin,path+'/opening',{open:true},200)
 const left=Date.parse(initial.expireTime)-Date.parse((await guest('venues')).now)
 assert.ok(left>24*60000 && left<=25*60000)
 await student('payments/mock',{reservationNo,paymentNo:initial.paymentNo,success:true})
-await put(admin,path+'/policy',{...policy,cancelMinutes:10080})
+await put(admin,path+'/policy',{...policy,revision:1,cancelMinutes:10080})
 await put(admin,path,{...draft,name:'更名'+stamp},200)
-await put(admin,path+'/prices',{pricingType:'FREE',rates:[]})
+await put(admin,path+'/prices',{revision:1,pricingType:'FREE',rates:[]})
 assert.equal((await order()).cancelMinutes,15)
 assert.equal((await order()).name,draft.name)
 assert.equal((await order()).amount,17.51)
@@ -136,7 +140,7 @@ const free=await reserve(0)
 assert.equal((await student('reservations/my')).find(o=>o.reservationNo===free.reservationNo).checkinRadius,200)
 await put(student,'reservations/'+free.reservationNo+'/cancel',{},409)
 const split=['WEEKDAY','WEEKEND'].map((dayType,i)=>({...rate,dayType,effectiveDate:today,endDate:null,unitPrice:i+1}))
-await put(admin,path+'/prices',{pricingType:'PAID',rates:split})
+await put(admin,path+'/prices',{revision:2,pricingType:'PAID',rates:split})
 for (let i=3;i<=10;i++) {
   const d=new Date(day(i)).getUTCDay()
   assert.equal((await slots(i))[0].amount,d===6||d===0?2:1)

@@ -4,7 +4,7 @@ import VenueReviews from './VenueReviews.vue'
 import { computed, ref } from 'vue'
 import { ElDialog, ElMessage } from 'element-plus'
 import { Plus, RefreshCw, Layers, Search } from 'lucide-vue-next'
-import { api, fail, useSession, yuan, type Venue, venueImage } from './api'
+import { ApiError, api, fail, useSession, yuan, type Venue, venueImage } from './api'
 import type { Permission } from './admin'
 import { images, type Settings, type Category, type Details } from './venueSettings'
 import VenueCalendar from './VenueCalendar.vue'
@@ -25,6 +25,14 @@ type Mode = keyof typeof titles
 const mode = ref<Mode>('details')
 const dialog = ref(false), working = ref(false)
 const current = ref<Venue>(), settings = ref<Settings>(), details = ref<Details>()
+const latest=ref<Settings>()
+function reconcile(useLatest:boolean) {
+  const section=mode.value
+  if (!settings.value || !latest.value || section==='categories' || section==='details') return
+  if (useLatest) settings.value=latest.value
+  else settings.value[section].revision=latest.value[section].revision
+  latest.value=undefined
+}
 const categories = ref<Category[]>([])
 const blankCategory = () => ({id:0, name:'', image:'badminton'})
 const category = ref(blankCategory())
@@ -51,6 +59,7 @@ function open(section:Mode, venue?:Venue) {
   run(async()=>{
     photo.value = null
     cropping.value = false
+    latest.value=undefined
     mode.value = section
     current.value = venue
     if (section==='categories' || section==='details') await fetchCategories()
@@ -62,7 +71,7 @@ function open(section:Mode, venue?:Venue) {
   })
 }
 function save() {
-  if (cropping.value) return
+  if (cropping.value || latest.value) return
   run(async()=>{
     const id = current.value?.id
     const section = mode.value
@@ -83,7 +92,12 @@ function save() {
         const result=await api<{id:number}>(base+(id?'/'+id:''), body, id?'PUT':'POST')
         if (!id) area.value={id:result.id,name:details.value!.name}
       } else if (settings.value && id) {
-        await api(base+'/'+id+'/'+section, settings.value[section], 'PUT')
+        try {
+          await api(base+'/'+id+'/'+section, settings.value[section], 'PUT')
+        } catch(e) {
+          if (e instanceof ApiError && e.status===409) latest.value=await api<Settings>(base+'/'+id+'/settings')
+          throw e
+        }
       }
       dialog.value = false
       if (!id) keyword.value=''
@@ -201,9 +215,20 @@ const reviews=ref<Venue>(), area=ref<Pick<Venue,'id'|'name'>>()
           </div>
           <p>提前 0 天表示仅限当天。同一学生在本场地的相邻预约合并计算连续时长。支付最迟到开场，未付订单可随时取消。</p>
         </template>
+        <section role="alert" v-if="latest && mode!=='details' && mode!=='categories'">
+          <h4>其他人已修改{{titles[mode]}}，上方草稿已保留。请核对最新配置</h4>
+          <fieldset class="current-config" disabled>
+            <VenueCalendar v-if="mode==='schedule'" :schedule="latest.schedule"/>
+            <VenuePrices v-else-if="mode==='prices'" :prices="latest.prices"/>
+            <template v-else><p v-for="[key,label] in fields" :key="key">{{label}}　{{latest.policy[key]}}</p></template>
+          </fieldset>
+          <p>继续编辑后，保存会替换这一组配置，请把需要保留的改动合并到草稿。</p>
+          <button type="button" class="outline" @click="reconcile(true)">放弃草稿，载入最新值</button>
+          <button type="button" class="outline" @click="reconcile(false)">已核对，继续编辑草稿</button>
+        </section>
         <div class="form-end">
           <button class="outline" type="button" :disabled="working" @click="mode==='categories' && category.id ? category=blankCategory() : dialog=false">取消</button>
-          <button class="primary" :disabled="working || busy || cropping">{{mode==='categories'?(category.id?'保存分类':'新增分类'):'保存'}}</button>
+          <button class="primary" :disabled="working || busy || cropping || !!latest">{{mode==='categories'?(category.id?'保存分类':'新增分类'):'保存'}}</button>
         </div>
       </form>
     </ElDialog>
@@ -211,6 +236,7 @@ const reviews=ref<Venue>(), area=ref<Pick<Venue,'id'|'name'>>()
 </template>
 
 <style scoped>
+.current-config { max-height:260px; overflow:auto; min-width:0; border:1px solid var(--line); border-radius:8px; margin:12px 0; }
 .heading, .tools, .lookup, .links, .category-item { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .lookup { margin-bottom:16px; }
 .lookup .search { width:min(280px,100%); }
