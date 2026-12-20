@@ -75,7 +75,7 @@
 .light-form p, .intro, .light-form footer { grid-column: 1 / -1; }
 .light-form footer { display: flex; align-items: center; justify-content: space-between; }
 textarea { resize: vertical; line-height: 1.6; }
-.review-filters { display: flex; gap: 10px; margin-bottom: 18px; }
+.review-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 .review-filters [aria-pressed=true] { background: var(--text); color: white; }
 .review-filters [aria-pressed=true]:hover:not(:disabled) { color: white; }
 @media (max-width: 970px) {

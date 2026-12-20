@@ -18,5 +18,6 @@ public class Activity {
     public LocalDateTime startTime;
     public LocalDateTime endTime;
     public int capacity;
+    public int revision;
     public String description;
 }

@@ -3,7 +3,7 @@
 <mapper namespace="com.campus.sports.mapper.ActivityMapper">
     <select id="list" resultType="com.campus.sports.vo.ActivityVO">
         SELECT a.id, a.title, a.sport, a.organizer, u.username AS leader, a.location,
-               a.start_time, a.end_time, a.capacity, a.description, a.status, a.created_at,
+               a.start_time, a.end_time, a.capacity, a.description, a.change_reason, a.revision, a.status, a.created_at,
                <choose>
                    <when test="scope == 'ADMIN'">
                        u.real_name AS applicant_name, a.review_reason, a.reviewed_at,
@@ -21,17 +21,22 @@
         WHERE
         <choose>
             <when test="scope == 'published'">a.status = 'APPROVED'</when>
+            <when test="scope == 'recent'">a.status='APPROVED' AND a.start_time>CURRENT_TIMESTAMP</when>
             <when test="scope == 'mine'">a.applicant_id = #{viewer}</when>
-            <when test="scope == 'joined'">a.status = 'APPROVED' AND signup.user_id IS NOT NULL</when>
+            <when test="scope == 'joined'">a.status IN ('APPROVED','CANCELLED') AND signup.user_id IS NOT NULL</when>
             <when test="scope == 'ADMIN'">TRUE</when>
             <when test="scope == 'DETAIL'">
-                a.id = #{id} AND (a.status = 'APPROVED' OR a.applicant_id = #{viewer})
+                a.id = #{id} AND (a.status = 'APPROVED' OR a.applicant_id = #{viewer}
+                    OR (a.status='CANCELLED' AND (signup.user_id IS NOT NULL OR EXISTS (
+                        SELECT 1 FROM user_notice n WHERE n.activity_id=a.id AND n.recipient_id=#{viewer}
+                    ))))
             </when>
             <otherwise>FALSE</otherwise>
         </choose>
         ORDER BY
         <choose>
             <when test="scope == 'published'">a.end_time &lt;= CURRENT_TIMESTAMP, a.start_time, a.id</when>
+            <when test="scope == 'recent'">a.start_time,a.id LIMIT 3</when>
             <otherwise>a.id DESC</otherwise>
         </choose>
     </select>

@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElDialog, ElMessage } from 'element-plus'
 import { ArrowRight, CalendarDays, ChevronRight, Clock3, MapPin, Plus, School, Search, UserRound, UsersRound } from 'lucide-vue-next'
-import { api, fail, useSession } from './api'
+import { ApiError, api, fail, useSession } from './api'
 import { type Activity, cover, schedule, useActivityClock, reviewLabels } from './activity'
 import ActivityInfo from './ActivityInfo.vue'
 
@@ -24,7 +24,7 @@ async function load() {
   loading.value = true
   failed.value = false
   try {
-    const list = await api<Activity[]>('/activities?scope='+scope.value)
+    const list = await api<Activity[]>('/activities?scope='+(props.preview?'recent':scope.value))
     if (token===request) {
       items.value = list
       if (dialog.value) {
@@ -52,7 +52,15 @@ async function register(item: Activity) {
   if (!session.user) return session.prompt('登录后继续报名，提交前请确认活动信息')
   busy.value=true
   try {
-    await api('/activities/'+item.id+'/registration', undefined, item.joined ? 'DELETE' : 'PUT')
+    const path='/activities/'+item.id+'/registration'
+    try {
+      await api(path,item.joined ? undefined : {revision:item.revision},item.joined ? 'DELETE' : 'PUT')
+    } catch(e) {
+      if (!(e instanceof ApiError) || !e.conflicts?.length) throw e
+      const times=e.conflicts.map(c=>c.name+'　'+c.startTime.slice(0,16).replace('T',' ')+' – '+c.endTime.slice(0,16).replace('T',' '))
+      if (!confirm('以下安排与本活动重叠，仍要报名吗？\n'+times.join('\n'))) return
+      await api(path,{revision:item.revision,conflicts:e.conflicts},'PUT')
+    }
     ElMessage.success(item.joined ? '已取消报名' : '报名成功，可在「我的报名」中查看')
     dialog.value=false
   } catch(e) { fail(e); dialog.value=false }

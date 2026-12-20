@@ -2,13 +2,13 @@ import { hour, localTime, useSession } from './api'
 import { onUnmounted, ref } from 'vue'
 
 export const sports = ['篮球', '羽毛球', '网球', '乒乓球', '跑步', '其他']
-export const reviewLabels = { PENDING: '待审核', REJECTED: '已驳回', APPROVED: '已通过' }
+export const reviewLabels = { PENDING: '待审核', REJECTED: '已驳回', APPROVED: '已通过', CANCELLED:'已取消' }
 export interface Proposal {
   title: string; sport: string; organizer: string; location: string
   startTime: string; endTime: string; capacity: number; description: string
 }
 export interface Activity extends Proposal {
-  leader: string
+  leader: string; changeReason:string|null; revision:number
   id: number; status: keyof typeof reviewLabels; count: number; mine: boolean; joined: boolean
   applicantName: string | null; reviewReason: string | null; createdAt: string; reviewedAt: string | null
 }

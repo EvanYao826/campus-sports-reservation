@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { ElDialog } from 'element-plus'
+import ActivityInfo from './ActivityInfo.vue'
+import type { Activity } from './activity'
 import StudentReceiptDialog from './StudentReceiptDialog.vue'
 import { Bell, CalendarX2, ChevronRight, RefreshCw } from 'lucide-vue-next'
 import { type Order, api, fail, localTime, hour, useSession } from './api'
 
 interface Notice {
-  id:number; reservationNo:string; venueName:string; startTime:string; endTime:string
+  id:number; activityId:number|null; reservationNo:string|null; venueName:string; startTime:string; endTime:string
   kind:string; reason:string; createdAt:string; readAt:string|null
 }
 const titles:Record<string,string> = {
+  ACTIVITY_APPROVED:'审核通过', ACTIVITY_REJECTED:'申报驳回', ACTIVITY_CHANGED:'活动安排变更', ACTIVITY_CANCELLED:'活动取消',
   LOCATION_UPDATED:'场地资料更新', UPCOMING:'即将开场', MAINTENANCE:'预约已取消', MAINTENANCE_REFUNDED:'维护取消 · 已退款',
   ADMIN_CANCELLED:'管理员取消预约', REFUNDED:'模拟退款已到账', COMPLETED:'已核实到场', NO_SHOW:'已标记爽约',
   CORRECTED_COMPLETED:'已更正为完成', CORRECTED_NO_SHOW:'已更正为爽约'
 }
 const session = useSession()
+const activity=ref<Activity>()
 const receipt = ref<Order>()
 const items = ref<Notice[]>([]), busy = ref(false), failed = ref(false)
 const unreadOnly = ref(false)
@@ -28,22 +33,26 @@ async function load() {
   finally { busy.value = false }
 }
 function refresh() {
-  if (!document.hidden && !busy.value && !receipt.value && !failed.value) load()
+  if (!document.hidden && !busy.value && !receipt.value && !activity.value && !failed.value) load()
 }
 onMounted(()=>{ load(); window.addEventListener('focus',refresh) })
 const timer=setInterval(refresh,30000)
 onUnmounted(()=>{ clearInterval(timer); window.removeEventListener('focus',refresh) })
-async function view(no:string, notice?:Notice) {
+async function view(no:string|null, notice?:Notice) {
   if (busy.value) return
   busy.value = true
   try {
-    const {items:orders,now}=await api<{items:Order[];now:string}>('/reservations/mine?no='+encodeURIComponent(no))
-    session.offset=localTime(now)-Date.now()
-    const order = orders.find(o => o.reservationNo === no)
-    if (!order) throw Error('未找到该预约订单')
-    // 刷新期间关闭弹窗时，忽略迟到的响应。
-    if (!notice && receipt.value?.reservationNo !== no) return
-    receipt.value = order
+    if (notice?.activityId) {
+      activity.value=await api<Activity>('/activities/'+notice.activityId)
+    } else if (no) {
+      const {items:orders,now}=await api<{items:Order[];now:string}>('/reservations/mine?no='+encodeURIComponent(no))
+      session.offset=localTime(now)-Date.now()
+      const order = orders.find(o => o.reservationNo === no)
+      if (!order) throw Error('未找到该预约订单')
+      // 刷新期间关闭弹窗时，忽略迟到的响应。
+      if (!notice && receipt.value?.reservationNo !== no) return
+      receipt.value = order
+    }
     if (notice && !notice.readAt) {
       await api('/notices/'+notice.id+'/read',{},'PUT')
       notice.readAt = new Date().toISOString()
@@ -77,10 +86,14 @@ async function view(no:string, notice?:Notice) {
         </span>
         <span class="end">
           <time :datetime="n.createdAt">{{n.createdAt.slice(0,16).replace('T',' ')}}</time>
-          <span>查看订单详情<ChevronRight :size="15"/></span>
+          <span>{{n.activityId?'查看活动详情':'查看订单详情'}}<ChevronRight :size="15"/></span>
         </span>
       </button>
     </div>
+    <ElDialog :model-value="!!activity" :title="activity?.title" width="540px" class="dialog activity-dialog" align-center @close="activity=undefined">
+      <ActivityInfo v-if="activity" :item="activity"/>
+      <RouterLink v-if="activity?.joined && activity.status==='APPROVED'" class="primary" to="/activities?scope=joined">管理我的报名</RouterLink>
+    </ElDialog>
     <StudentReceiptDialog v-if="receipt" from-notice @signed="load" :order="receipt" :loading="busy"
                           @refresh="view(receipt.reservationNo)" @close="receipt=undefined"/>
   </section>

@@ -50,7 +50,7 @@ export const useSession = defineStore('session', {
 })
 
 export class ApiError extends Error {
-  constructor(readonly status:number, message:string) { super(message) }
+  constructor(readonly status:number, message:string, readonly conflicts?:{name:string;startTime:string;endTime:string}[]) { super(message) }
 }
 
 export async function api<T>(path: string, body?: object, method = body ? 'POST' : 'GET', signal?:AbortSignal): Promise<T> {
@@ -79,7 +79,7 @@ export async function api<T>(path: string, body?: object, method = body ? 'POST'
       throw new ApiError(result.status, session.user ? '无操作权限，请刷新重试' : '请重新登录后继续')
     }
     const data = await result.json().catch(() => null)
-    throw new ApiError(result.status, data?.message || '操作未完成，请稍后重试')
+    throw new ApiError(result.status, data?.message || '操作未完成，请稍后重试', data?.conflicts)
   }
   return result.headers.get('content-type')?.includes('application/json') ? result.json() : undefined as T
 }

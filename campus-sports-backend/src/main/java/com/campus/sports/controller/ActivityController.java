@@ -1,6 +1,9 @@
 package com.campus.sports.controller;
 
 import com.campus.sports.dto.ActivityRequest;
+import com.campus.sports.dto.ActivityChange;
+import org.springframework.http.ResponseEntity;
+import java.util.Map;
 import com.campus.sports.dto.ActivityReviewRequest;
 import com.campus.sports.service.AccountService;
 import com.campus.sports.service.ActivityService;
@@ -50,15 +53,24 @@ public class ActivityController {
         service.review(accounts.current(principal), id, review);
     }
 
-    @PutMapping("/activities/{id}/registration")
+    @PutMapping("/admin/activities/{id}/arrangement")
     @ResponseStatus(NO_CONTENT)
-    void join(Principal principal, @PathVariable long id) {
-        service.register(accounts.current(principal), id, true);
+    void change(Principal principal, @PathVariable long id, @RequestBody ActivityChange input) {
+        service.change(accounts.current(principal), id, input);
+    }
+
+    @PutMapping("/activities/{id}/registration")
+    ResponseEntity<?> join(Principal principal, @PathVariable long id,
+            @RequestBody(required = false) ActivityService.Confirmation input) {
+        var conflicts = service.register(accounts.current(principal), id, true, input);
+        return conflicts.isEmpty() ? ResponseEntity.noContent().build()
+                : ResponseEntity.status(CONFLICT).body(Map.of(
+                        "message", "与已有安排冲突，请确认后再报名", "conflicts", conflicts));
     }
 
     @DeleteMapping("/activities/{id}/registration")
     @ResponseStatus(NO_CONTENT)
     void cancel(Principal principal, @PathVariable long id) {
-        service.register(accounts.current(principal), id, false);
+        service.register(accounts.current(principal), id, false, null);
     }
 }

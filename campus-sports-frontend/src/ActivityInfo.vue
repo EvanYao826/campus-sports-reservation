@@ -19,6 +19,7 @@ defineProps<{ item: Activity }>()
         <dt>审核状态</dt><dd>{{reviewLabels[item.status]}}　{{item.reviewedAt ? stamp(item.reviewedAt) : ''}}</dd>
       </template>
     </dl>
+    <p v-if="item.changeReason" class="reason">{{item.status==='CANCELLED'?'活动已取消':'安排已调整'}}　{{item.changeReason}}</p>
     <p v-if="item.reviewReason" class="reason">驳回原因　{{item.reviewReason}}</p>
     <h3>活动介绍</h3>
     <p>{{item.description}}</p>

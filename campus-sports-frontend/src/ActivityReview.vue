@@ -22,7 +22,24 @@ async function load(){
   } catch(e){ failed.value=true; fail(e) } finally { busy.value=false }
 }
 onMounted(load)
+const action=ref<'CHANGE'|'CANCEL'>()
+const plan=ref({location:'',startTime:'',endTime:''})
+async function arrange() {
+  const item=selected.value
+  if(!item || busy.value || !action.value || !reason.value) return
+  busy.value=true
+  try {
+    await api('/admin/activities/'+item.id+'/arrangement',{
+      ...plan.value,revision:item.revision,action:action.value,reason:reason.value
+    },'PUT')
+    ElMessage.success('已通知申报人和已报名学生')
+    dialog.value=false
+    await load()
+  } catch(e) { fail(e) } finally { busy.value=false }
+}
 function open(a:Activity) {
+  action.value=undefined
+  plan.value={location:a.location,startTime:a.startTime.slice(0,16),endTime:a.endTime.slice(0,16)}
   selected.value=a
   reason.value=''
   rejecting.value=false
@@ -62,6 +79,25 @@ async function review(decision:'APPROVED'|'REJECTED'){
     <ElDialog v-model="dialog" width="560px" :title="selected?.title" class="dialog activity-dialog" align-center>
       <template v-if="selected">
         <ActivityInfo :item="selected"/>
+        <template v-if="selected.status==='APPROVED' && !started(selected)">
+          <div v-if="!action" class="confirm">
+            <button class="outline" @click="action='CANCEL'">取消活动</button>
+            <button class="primary" @click="action='CHANGE'">调整时间或地点</button>
+          </div>
+          <form v-else @submit.prevent="arrange">
+            <template v-if="action==='CHANGE'">
+              <label>开始时间<input type="datetime-local" v-model="plan.startTime" required></label>
+              <label>结束时间<input type="datetime-local" v-model="plan.endTime" required></label>
+              <label>地点<input v-model.trim="plan.location" maxlength="120" required></label>
+            </template>
+            <label>{{action==='CANCEL'?'取消':'变更'}}原因（通知申报人和报名者）<textarea v-model.trim="reason" required maxlength="300"></textarea></label>
+            <p>已报名 {{selected.count}} 人，场地预约需另行处理。</p>
+            <div class="confirm">
+              <button type="button" class="outline" :disabled="busy" @click="action=undefined">返回</button>
+              <button class="primary" :disabled="busy || !reason">{{action==='CANCEL'?'确认取消活动':'确认变更'}}</button>
+            </div>
+          </form>
+        </template>
         <template v-if="selected.status==='PENDING'">
           <label v-if="rejecting">驳回原因<textarea rows="3" v-model.trim="reason" required maxlength="300" placeholder="请告知申报人需要修改的内容"></textarea></label>
           <p v-else-if="started(selected)">开始时间已过，请驳回后由学生重新申报。</p>
