@@ -4,6 +4,7 @@ import com.campus.sports.entity.Reservation;
 import com.campus.sports.mapper.PaymentMapper;
 import com.campus.sports.mapper.RefundMapper;
 import com.campus.sports.mapper.ReservationMapper;
+import com.campus.sports.mapper.UserNoticeMapper;
 import com.campus.sports.utils.OrderNumbers;
 import com.campus.sports.vo.MemberVO;
 import org.springframework.stereotype.Service;
@@ -18,12 +19,14 @@ public class RefundService {
     private final RefundMapper refunds;
     private final PaymentMapper payments;
     private final ReservationMapper reservations;
+    private final UserNoticeMapper notices;
     private final RoleService roles;
 
-    public RefundService(RefundMapper refunds, PaymentMapper payments, ReservationMapper reservations, RoleService roles) {
+    public RefundService(RefundMapper refunds, PaymentMapper payments, ReservationMapper reservations, RoleService roles, UserNoticeMapper notices) {
         this.refunds = refunds;
         this.payments = payments;
         this.reservations = reservations;
+        this.notices = notices;
         this.roles = roles;
     }
 
@@ -60,6 +63,9 @@ public class RefundService {
         }
         reservations.event(receipt.reservationId(), actor,
                 fail ? "REFUND_FAILED" : actor == null ? "REFUNDED" : "REFUND_RETRIED", true);
+        if (!fail && notices.refund(receipt.reservationId()) == 0) {
+            notices.send(receipt.reservationId(), "REFUNDED", "退款已模拟到账");
+        }
         return result;
     }
 }

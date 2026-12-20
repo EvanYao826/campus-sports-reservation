@@ -5,6 +5,7 @@ import com.campus.sports.dto.AdminCancellation;
 import com.campus.sports.entity.Reservation;
 import com.campus.sports.mapper.PaymentMapper;
 import com.campus.sports.mapper.ReservationMapper;
+import com.campus.sports.mapper.UserNoticeMapper;
 import com.campus.sports.vo.MemberVO;
 import java.time.LocalDateTime;
 import org.springframework.core.env.Environment;
@@ -22,14 +23,16 @@ public class ReservationLifecycleService {
     private final ReservationMapper reservations;
     private final PaymentMapper payments;
     private final RefundService refunds;
+    private final UserNoticeMapper notices;
     private final RoleService roles;
     private final boolean demo;
 
     public ReservationLifecycleService(ReservationMapper reservations, PaymentMapper payments,
-                                       RefundService refunds, RoleService roles, Environment environment) {
+                                       RefundService refunds, RoleService roles, UserNoticeMapper notices, Environment environment) {
         this.refunds = refunds;
         this.reservations = reservations;
         this.payments = payments;
+        this.notices = notices;
         this.roles = roles;
         this.demo = environment.matchesProfiles("demo");
     }
@@ -85,6 +88,7 @@ public class ReservationLifecycleService {
             throw new ResponseStatusException(CONFLICT, manual ? "场次已开始，不能人工取消" : "已过此订单的自主取消期限");
         }
         boolean paid = order.status == CONFIRMED && order.amount.signum() > 0;
+        if (reservations.checkedIn(order.id)) throw new ResponseStatusException(CONFLICT, "已签到，不能取消预约");
         boolean full = paid && (!manual || "FULL".equals(input.refund()));
         if (manual && ((!full && !"NONE".equals(input.refund())) || (input.simulateFailure() && (!demo || !full)))) {
             throw new ResponseStatusException(BAD_REQUEST, "请核对退款方式和模拟选项");
@@ -106,6 +110,7 @@ public class ReservationLifecycleService {
         if (reservations.cancel(order.id, actor.id(), reason) != 1) {
             throw new ResponseStatusException(CONFLICT, "预约状态已变化");
         }
+        if ("ADMIN_CANCELLED".equals(action)) notices.send(order.id, action, reason);
         reservations.event(order.id, actor.id(), action, false);
         if (paid) reservations.event(order.id, actor.id(), full ? "REFUND_REQUESTED" : "NO_REFUND", true);
         return new Cancellation(CANCELLED, refundNo);
