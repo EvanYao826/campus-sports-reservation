@@ -1,3 +1,3 @@
 package com.campus.sports.vo;
 
-public record SessionVO(MemberVO user, String csrf, boolean profileRequired, boolean demoCodes) {}
+public record SessionVO(MemberVO user, String csrf, boolean profileRequired, boolean demoCodes, boolean demoCheckin) {}

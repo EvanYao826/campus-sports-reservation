@@ -39,4 +39,11 @@ public class ReservationController {
     CancellationService.Result cancel(Principal principal, @PathVariable String no) {
         return cancellations.cancel(accounts.current(principal), no, null);
     }
+
+    record Bookings(java.time.LocalDateTime now, List<ReservationVO> items) {}
+
+    @GetMapping("/reservations/mine")
+    Bookings mine(Principal principal) {
+        return new Bookings(com.campus.sports.utils.CampusTime.now(), orders(principal));
+    }
 }

@@ -8,6 +8,11 @@
                    <when test="role == 'STUDENT'">u.username</when>
                    <otherwise>u.real_name</otherwise>
                </choose> AS student,
+               ci.checkin_time, ci.checkin_method, COALESCE(h.radius,v.checkin_radius) AS checkin_radius, r.checkin_deadline,
+               <choose>
+                   <when test="role == 'STUDENT'">rv.rating, rv.content AS review_content, rv.visibility,</when>
+                   <otherwise>NULL AS rating, NULL AS review_content, NULL AS visibility,</otherwise>
+               </choose>
                <choose>
                    <when test="!finance">
                        NULL AS amount, NULL AS payment_no, NULL AS payment_status, NULL AS refund_no,
@@ -21,6 +26,11 @@
         FROM reservation r JOIN venue v ON v.id = r.venue_id
         JOIN venue_category c ON c.id = v.category_id
         JOIN sys_user u ON u.id = r.user_id
+        LEFT JOIN venue_checkin_history h ON h.venue_id=r.venue_id AND h.revision=r.checkin_revision
+        LEFT JOIN reservation_checkin ci ON ci.reservation_id=r.id
+        <if test="role == 'STUDENT'">
+            LEFT JOIN reservation_review rv ON rv.reservation_id=r.id AND rv.user_id=r.user_id AND r.status='COMPLETED'
+        </if>
         <if test="finance">
             LEFT JOIN payment_order p ON p.id = (SELECT MAX(id) FROM payment_order WHERE reservation_id = r.id)
             LEFT JOIN refund_order f ON f.payment_id = p.id

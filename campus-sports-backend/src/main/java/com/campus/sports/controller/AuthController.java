@@ -2,6 +2,7 @@ package com.campus.sports.controller;
 
 import com.campus.sports.dto.*;
 import com.campus.sports.service.AccountService;
+import com.campus.sports.service.CheckinPolicy;
 import com.campus.sports.service.CodeDeliveryService;
 import com.campus.sports.service.RegistrationService;
 import com.campus.sports.vo.CodeReceiptVO;
@@ -22,9 +23,12 @@ public class AuthController {
     private final AccountService accounts;
     private final RegistrationService registration;
     private final CodeDeliveryService delivery;
+    private final CheckinPolicy checkin;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
-    public AuthController(AccountService accounts, RegistrationService registration, CodeDeliveryService delivery) {
+    public AuthController(AccountService accounts, RegistrationService registration, CodeDeliveryService delivery,
+                          CheckinPolicy checkin) {
+        this.checkin = checkin;
         this.accounts = accounts;
         this.registration = registration;
         this.delivery = delivery;
@@ -33,7 +37,8 @@ public class AuthController {
     @GetMapping({"/auth/session", "/admin/auth/session"})
     SessionVO session(Principal principal, CsrfToken token, HttpServletRequest request) {
         boolean pending = request.isUserInRole("PENDING");
-        return new SessionVO(pending ? null : accounts.viewer(principal), token.getToken(), pending, delivery.demo());
+        return new SessionVO(pending ? null : accounts.viewer(principal), token.getToken(), pending,
+                delivery.demo(), checkin.demo());
     }
 
     @PostMapping("/auth/code")

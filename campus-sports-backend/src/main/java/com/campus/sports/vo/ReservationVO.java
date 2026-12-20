@@ -14,4 +14,11 @@ public record ReservationVO(String reservationNo, String name, LocalDateTime sta
                         @JsonInclude(JsonInclude.Include.NON_NULL) String refundStatus,
                         @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal refundAmount,
                         @JsonInclude(JsonInclude.Include.NON_NULL) LocalDateTime refundedAt,
-                        @JsonInclude(JsonInclude.Include.NON_NULL) String cancelReason) {}
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String cancelReason,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) LocalDateTime checkinTime,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String checkinMethod,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Integer checkinRadius,
+                        LocalDateTime checkinDeadline,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Integer rating,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String reviewContent,
+                        @JsonInclude(JsonInclude.Include.NON_NULL) String visibility) {}
