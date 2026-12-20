@@ -1,6 +1,7 @@
 package com.campus.sports.service;
 
 import com.campus.sports.dto.AdminCancellation;
+import com.campus.sports.common.ReservationStatus;
 import com.campus.sports.vo.MemberVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,9 +21,9 @@ public class CancellationService {
 
     public record Result(String status, String refundStatus) {}
 
-    public Result cancel(MemberVO actor, String no, AdminCancellation input) {
+    public Result cancel(MemberVO actor, String no, AdminCancellation input, ReservationStatus expectedStatus) {
         // 取消和退款登记同事务。提交后独立模拟到账，结果写入失败时仍可按原号恢复。
-        var cancellation = lifecycle.cancel(actor, no, input);
+        var cancellation = lifecycle.cancel(actor, no, input, expectedStatus);
         String result = cancellation.refundNo() == null ? null :
                 settle(cancellation.refundNo(), input != null && input.simulateFailure());
         return new Result(cancellation.status().name(), result);

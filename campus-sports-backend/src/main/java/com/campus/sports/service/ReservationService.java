@@ -28,9 +28,12 @@ public class ReservationService {
     private final VenueService venues;
     private final PaymentService payments;
     private final RoleService roles;
+    private final boolean demoPayment;
 
     public ReservationService(ReservationMapper reservations, AccountMapper accounts, VenueMapper venueMapper,
-                              VenueService venues, PaymentService payments, RoleService roles) {
+                              VenueService venues, PaymentService payments, RoleService roles,
+                              org.springframework.core.env.Environment environment) {
+        this.demoPayment = environment.matchesProfiles("demo");
         this.roles = roles;
         this.reservations = reservations;
         this.accounts = accounts;
@@ -50,9 +53,16 @@ public class ReservationService {
 
         var time = now();
         var schedule = venues.availability(input.venueId(), user, input.start().toLocalDate(), input.minutes(), time);
+        if (!schedule.venue().location().equals(input.expectedLocation()) || input.expectedCheckinRevision() == null
+                || input.expectedCheckinRevision() != schedule.venue().checkinRevision()) {
+            throw new ResponseStatusException(CONFLICT, "请重新核对场地地址和签到范围后再预约");
+        }
         SlotVO slot = schedule.slots().stream().filter(s -> s.start().equals(input.start())).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(CONFLICT, "场地未开放，请重新选择"));
         if (slot.reason() != null) throw new ResponseStatusException(CONFLICT, slot.reason() + "，请重新选择时间");
+        if (slot.amount().signum() > 0 && !demoPayment) {
+            throw new ResponseStatusException(CONFLICT, "尚未接入支付渠道，收费场地暂不可预约");
+        }
         if (slot.amount().compareTo(input.expectedAmount()) != 0) {
             throw new ResponseStatusException(CONFLICT, "价格已变动，请重新确认");
         }
@@ -69,6 +79,7 @@ public class ReservationService {
         order.userId = user;
         order.venueId = input.venueId();
         order.venueNameSnapshot = schedule.venue().name();
+        order.locationSnapshot = schedule.venue().location();
         order.startTime = slot.start();
         order.endTime = slot.end();
         order.amount = slot.amount();
@@ -87,8 +98,8 @@ public class ReservationService {
         return order.reservationNo;
     }
 
-    public List<ReservationVO> orders(MemberVO actor) {
+    public List<ReservationVO> orders(MemberVO actor, String no) {
         boolean finance = actor.student() || roles.require(actor, "ORDER_VIEW").contains("FINANCE_VIEW");
-        return reservations.orders(actor.id(), actor.role(), finance);
+        return reservations.orders(actor.id(), actor.role(), finance, no);
     }
 }

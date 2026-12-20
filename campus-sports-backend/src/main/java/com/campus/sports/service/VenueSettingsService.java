@@ -79,9 +79,12 @@ public class VenueSettingsService {
         roles.lockAdmin(actor);
         require(input.categoryId() != null && settings.hasCategory(input.categoryId()), "请选择有效分类");
         String previous = null;
+        String oldLocation = null;
         if (id != null) {
             lock(id);
-            previous = settings.details(id).image();
+            var details = settings.details(id);
+            previous = details.image();
+            oldLocation = details.location();
         }
         String image = input.image();
         if (content != null) {
@@ -102,6 +105,7 @@ public class VenueSettingsService {
             }
         } else {
             settings.updateVenue(id, item);
+            if (!item.location().equals(oldLocation)) settings.notifyAddressChange(id);
             if (previous != null && previous.startsWith("upload-") && !previous.equals(image)) {
                 settings.removePhoto(id);
             }

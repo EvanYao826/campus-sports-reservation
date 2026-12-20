@@ -199,6 +199,7 @@ const reviews=ref<Venue>(), area=ref<Pick<Venue,'id'|'name'>>()
             <label>运动分类<select required v-model="details.categoryId"><option v-for="c in categories" :key="c.id" :value="c.id">{{c.name}}</option></select></label>
             <label>场地环境<select v-model="details.indoor"><option :value="true">室内</option><option :value="false">室外</option></select></label>
           </div>
+          <small v-if="current">地址修改仅影响新单，旧单保留原址。实际迁址请新建场地，或等有效订单结束后暂停预约、同步调整地址与签到范围。</small>
           <label>场地位置<input required maxlength="255" v-model.trim="details.location"></label>
           <label>场地简介<textarea maxlength="1000" rows="3" v-model="details.description" placeholder="设施、装备及使用注意事项"></textarea></label>
           <VenuePhotoPicker v-model="details.image" v-model:photo="photo" v-model:cropping="cropping"

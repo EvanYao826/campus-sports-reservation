@@ -1,4 +1,5 @@
 // 只在独立测试库中运行。测试会临时修改场馆管理员的角色权限并在结束时还原。
+import {locationOf} from './client.mjs'
 import assert from 'node:assert/strict'
 import {client, login} from './client.mjs'
 
@@ -52,9 +53,9 @@ for (const name of ['realName','password','contact']) assert.ok(!(name in target
 // 生成一笔可核对的本场地流水，让财务权限检查不依赖其他测试数据。
 const day = new Date(Date.parse((await student('venues')).now.slice(0,10))+5*86400000).toISOString().slice(0,10)
 const {reservationNo} = await student('reservations',{
-  venueId:1, start:day+'T15:00:00', minutes:60, expectedAmount:15
+  ...locationOf((await student('venues')).items[0]),venueId:1, start:day+'T15:00:00', minutes:60, expectedAmount:15
 },201)
-await student('reservations/'+reservationNo+'/cancel',{},200,'PUT')
+await student('reservations/'+reservationNo+'/cancel',{expectedStatus:'PENDING_PAYMENT'},200,'PUT')
 await setAccess(target.id,'ADMIN',[],400)
 await setStatus(me.id,'DISABLED',409)
 await setAccess(me.id,role,[1],409)

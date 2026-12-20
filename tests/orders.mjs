@@ -1,4 +1,5 @@
 // 独立 sports-orders 实例。仅修改本次创建的模拟支付样例，结束时恢复角色权限。
+import {locationOf} from './client.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {client,login} from './client.mjs'
@@ -14,8 +15,9 @@ const list=(actor,params={},code=200)=>actor(base+'?'+new URLSearchParams({keywo
 const detail=no=>get(admin,no)
 const mine=async no=>(await student('reservations/my')).find(o=>o.reservationNo===no)
 const day=new Date(Date.parse((await student('venues')).now.slice(0,10))+4*86400000).toISOString().slice(0,10)
+const courts=(await student('venues')).items
 const book=async (venueId,hour)=>(await student('reservations',{
-  venueId,start:day+'T'+hour+':00:00',minutes:60,expectedAmount:venueId===1?15:0
+  ...locationOf(courts.find(v=>v.id===venueId)),venueId,start:day+'T'+hour+':00:00',minutes:60,expectedAmount:venueId===1?15:0
 },201)).reservationNo
 const pay=async(no,success=true)=>student('payments/mock',{reservationNo:no,paymentNo:(await mine(no)).paymentNo,success})
 const reason='校队训练调整'

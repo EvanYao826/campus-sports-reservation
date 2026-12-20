@@ -15,6 +15,7 @@ public class Reservation {
     public long userId;
     public long venueId;
     public String venueNameSnapshot;
+    public String locationSnapshot;
     public LocalDateTime startTime;
     public LocalDateTime endTime;
     public BigDecimal amount;

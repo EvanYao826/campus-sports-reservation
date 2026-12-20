@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { signIn, checkinError } from './checkin'
 import { bookingLabels, bookingStatus, category, windowLabel } from './bookingStatus'
 import ReviewDialog from './ReviewDialog.vue'
@@ -13,7 +14,8 @@ function paymentHint(o:Order) {
   if (o.paymentStatus==='SUCCESS') return o.status==='CANCELLED'?'已支付，不退款':'已支付'
   return o.status==='PENDING_PAYMENT'?'剩余 '+timeLeft(o):''
 }
-const receiptNo = ref(''), reviewNo = ref('')
+const route=useRoute()
+const receiptNo = ref(typeof route.query.no==='string'?route.query.no:''), reviewNo = ref('')
 const tabs = ['全部','待支付','待签到','进行中','历史订单']
 const history = ['VERIFY','COMPLETED','NO_SHOW','CANCELLED','EXPIRED','ARCHIVED']
 const filter = ref('')
@@ -71,9 +73,11 @@ async function load(){
     items.value=orders
     failed.value=false
     if(dialog.value && chosen.value) {
-      chosen.value=orders.find(o=>o.reservationNo===chosen.value?.reservationNo)
-      if (!chosen.value || !['PENDING_PAYMENT','CONFIRMED'].includes(chosen.value.status)
-        || chosen.value.checkinTime || (mode.value==='pay' && chosen.value.status!=='PENDING_PAYMENT')) dialog.value=false
+      const latest=orders.find(o=>o.reservationNo===chosen.value?.reservationNo)
+      if (!latest || latest.status!==chosen.value.status || latest.checkinTime) {
+        dialog.value=false
+        ElMessage.warning('预约状态已变化，请重新核对订单')
+      }
     }
   } catch(e){if(id===sequence){failed.value=true;fail(e)}} finally{if(id===sequence) loading.value=false}
 }
@@ -132,7 +136,7 @@ async function submit(success=true){
         else ElMessage.warning('支付单已关闭，请重新预约')
       }
     } else {
-      const res=await api<{status:string}>('/reservations/'+o.reservationNo+'/cancel',{},'PUT')
+      const res=await api<{status:string}>('/reservations/'+o.reservationNo+'/cancel',{expectedStatus:o.status},'PUT')
       dialog.value=false
       ElMessage.success(res.status==='EXPIRED'?'预约已超时':'已取消预约')
     }
@@ -183,7 +187,7 @@ async function submit(success=true){
           <button class="more" :disabled="busy" @click="receiptNo=o.reservationNo">{{o.refundNo?'退款详情':o.status==='CANCELLED'?'取消详情':'订单详情'}}</button>
           <button v-if="o.status==='COMPLETED'" :class="o.rating?'outline':'primary'" @click="reviewNo=o.reservationNo">{{o.rating?'查看评价':'评价场地'}}</button>
           <button v-if="o.status==='PENDING_PAYMENT'||(o.status==='CONFIRMED'&&canCancel(o))" class="outline" :disabled="busy" @click="open(o,'cancel')">取消预约</button>
-          <button v-if="o.status==='PENDING_PAYMENT'" class="primary" :disabled="busy || timeLeft(o)==='已到期'" @click="open(o,'pay')">去支付</button>
+          <button v-if="session.demoPayment && o.status==='PENDING_PAYMENT'" class="primary" :disabled="busy || timeLeft(o)==='已到期'" @click="open(o,'pay')">去支付</button>
           <button v-if="displayStatus(o)==='CHECKIN_DUE' && o.checkinRadius" class="primary" :disabled="busy" @click="checkIn(o)">
             {{locating===o.reservationNo?'定位中…':problem?.no===o.reservationNo?'重试签到':'立即签到'}}
           </button>

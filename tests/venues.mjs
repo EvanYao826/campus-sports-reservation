@@ -1,4 +1,5 @@
 // 在独立的 sports-venues 项目运行。会创建场地、账号和订单，临时变更并恢复角色权限。
+import {locationOf} from './client.mjs'
 import assert from 'node:assert/strict'
 import { client, login } from './client.mjs'
 
@@ -111,11 +112,12 @@ assert.equal((await slots(2))[0].start,day(2)+'T08:30:00')
 assert.equal((await slots(3))[0].reason,'未定价')
 await slots(11,60,400)
 await slots(2,120,400)
-const reserve=(amount,status=201)=>student('reservations',{venueId:id,start:day(2)+'T08:30:00',minutes:60,expectedAmount:amount},status)
+let snapshot=locationOf((await list())[0])
+const reserve=(amount,status=201)=>student('reservations',{...snapshot,venueId:id,start:day(2)+'T08:30:00',minutes:60,expectedAmount:amount},status)
 await reserve(0,409)
-await student('reservations',{venueId:id,start:day(2)+'T08:30:00',minutes:60,expectedAmount:17.51,
+await student('reservations',{...snapshot,venueId:id,start:day(2)+'T08:30:00',minutes:60,expectedAmount:17.51,
   expectedPaymentMinutes:10,expectedCancelMinutes:15},409)
-await student('reservations',{venueId:id,start:day(2)+'T08:30:00',minutes:60,expectedAmount:17.51,
+await student('reservations',{...snapshot,venueId:id,start:day(2)+'T08:30:00',minutes:60,expectedAmount:17.51,
   expectedPaymentMinutes:25,expectedCancelMinutes:120},409)
 const {reservationNo}=await reserve(17.51)
 const order=async()=> (await student('reservations/my')).find(o=>o.reservationNo===reservationNo)
@@ -132,17 +134,28 @@ const left=Date.parse(initial.expireTime)-Date.parse((await guest('venues')).now
 assert.ok(left>24*60000 && left<=25*60000)
 await student('payments/mock',{reservationNo,paymentNo:initial.paymentNo,success:true})
 await put(admin,path+'/policy',{...policy,revision:1,cancelMinutes:10080})
-await put(admin,path,{...draft,name:'更名'+stamp},200)
+await put(admin,path,{...draft,name:'更名'+stamp,location:'新区'},200)
 await put(admin,path+'/prices',{revision:1,pricingType:'FREE',rates:[]})
 assert.equal((await order()).cancelMinutes,15)
 assert.equal((await order()).name,draft.name)
 assert.equal((await order()).amount,17.51)
-await put(student,'reservations/'+reservationNo+'/cancel',{},200)
+await put(student,'reservations/'+reservationNo+'/cancel',{expectedStatus:'CONFIRMED'},200)
 assert.equal((await order()).paymentStatus,'REFUNDED')
 assert.equal((await slots(2))[0].amount,0)
+assert.equal((await order()).location,draft.location)
+assert.equal((await admin('admin/orders/'+reservationNo)).order.location,draft.location)
+assert.ok((await student('notices/my')).some(n=>n.reservationNo===reservationNo && n.kind==='LOCATION_UPDATED'))
+await reserve(0,409)
+const oldSnapshot=snapshot
+snapshot={...oldSnapshot,expectedCheckinRevision:4}
+await reserve(0,409)
+snapshot={...oldSnapshot,expectedLocation:'新区'}
+await reserve(0,409)
+snapshot=locationOf((await list())[0])
 const free=await reserve(0)
+assert.equal((await student('reservations/mine?no='+free.reservationNo)).items[0].location,'新区')
 assert.equal((await student('reservations/my')).find(o=>o.reservationNo===free.reservationNo).checkinRadius,200)
-await put(student,'reservations/'+free.reservationNo+'/cancel',{},409)
+await put(student,'reservations/'+free.reservationNo+'/cancel',{expectedStatus:'CONFIRMED'},409)
 const split=['WEEKDAY','WEEKEND'].map((dayType,i)=>({...rate,dayType,effectiveDate:today,endDate:null,unitPrice:i+1}))
 await put(admin,path+'/prices',{revision:2,pricingType:'PAID',rates:split})
 for (let i=3;i<=10;i++) {

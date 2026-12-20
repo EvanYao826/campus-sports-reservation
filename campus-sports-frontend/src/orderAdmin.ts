@@ -1,7 +1,7 @@
 import { statusLabel } from './api'
 
 export interface OrderRow {
-  reservationNo:string; name:string; image:string; student:string; username:string
+  reservationNo:string; name:string; location?:string; image:string; student:string; username:string
   startTime:string; endTime:string; status:string; createdAt:string; cancelReason?:string
   expireTime?:string; amount?:number; paymentNo?:string; paymentStatus?:string
   paymentCreatedAt?:string; paidAt?:string; refundNo?:string; refundStatus?:string

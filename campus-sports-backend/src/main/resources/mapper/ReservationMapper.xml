@@ -3,7 +3,7 @@
 <mapper namespace="com.campus.sports.mapper.ReservationMapper">
     <select id="orders" resultType="com.campus.sports.vo.ReservationVO">
         SELECT r.reservation_no, r.venue_name_snapshot AS name, r.start_time AS start, r.end_time,
-               r.status, r.expire_time, COALESCE(v.image,c.image) AS image, v.location, r.cancel_minutes,
+               r.status, r.expire_time, COALESCE(v.image,c.image) AS image, COALESCE(r.location_snapshot,'原址未记录，请联系场馆核实') AS location, r.cancel_minutes,
                <choose>
                    <when test="role == 'STUDENT'">u.username</when>
                    <otherwise>u.real_name</otherwise>
@@ -44,6 +44,7 @@
             <when test="role == 'ADMIN'">TRUE</when>
             <otherwise>FALSE</otherwise>
         </choose>
+        <if test="no != null">AND r.reservation_no=#{no}</if>
         ORDER BY r.id DESC
     </select>
 </mapper>

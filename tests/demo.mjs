@@ -1,4 +1,5 @@
 // 请在隔离的演示环境运行，测试账号和订单会写入数据库。
+import {locationOf} from './client.mjs'
 import assert from 'node:assert/strict'
 import { login } from './client.mjs'
 const stamp = Date.now()
@@ -11,8 +12,9 @@ await admin('admin/venues/2/opening',{},400,'PUT')
 await admin('admin/venues/999999/opening',{open:true},404,'PUT')
 const today=(await a('venues')).now.slice(0,10)
 const day=new Date(Date.parse(today)+7*86400000).toISOString().slice(0,10)
-const book=(venueId,hour,expectedAmount=0)=>({venueId,start:day+'T'+hour+':00:00',minutes:60,expectedAmount})
-const cancel=(user,no,expected=200)=>user('reservations/'+no+'/cancel',{},expected,'PUT')
+const courts=(await a('venues')).items
+const book=(venueId,hour,expectedAmount=0)=>({...locationOf(courts.find(v=>v.id===venueId)),venueId,start:day+'T'+hour+':00:00',minutes:60,expectedAmount})
+const cancel=(user,no,expected=200)=>user('reservations/'+no+'/cancel',{expectedStatus:'CONFIRMED'},expected,'PUT')
 const orders=user=>user('reservations/my')
 const find=async(user,no)=>(await orders(user)).find(o=>o.reservationNo===no)
 const race=async(left,right)=>{
@@ -41,6 +43,11 @@ await a('reservations',book(2,11),409)
 await cancel(a,x.reservationNo)
 await cancel(a,y.reservationNo)
 await a('reservations',book(1,14),409)
+const cancelled=await a('reservations',book(1,14,15),201)
+const oldPayment=(await find(a,cancelled.reservationNo)).paymentNo
+await a('reservations/'+cancelled.reservationNo+'/cancel',{expectedStatus:'PENDING_PAYMENT'},200,'PUT')
+assert.equal((await a('payments/mock',{...cancelled,paymentNo:oldPayment,success:true})).status,'CLOSED')
+assert.equal((await find(a,cancelled.reservationNo)).refundNo,undefined)
 const paid=await a('reservations',book(1,14,15),201)
 const order=await find(a,paid.reservationNo)
 assert.equal(order.student,'a'+stamp)
@@ -60,6 +67,10 @@ assert.notEqual(retry.paymentNo,order.paymentNo)
 const pay=()=>a('payments/mock',{...paid,paymentNo:retry.paymentNo,success:true})
 assert.deepEqual((await Promise.all([pay(),pay()])).map(r=>r.status),['SUCCESS','SUCCESS'])
 assert.equal((await find(a,paid.reservationNo)).status,'CONFIRMED')
+await a('reservations/'+paid.reservationNo+'/cancel',{expectedStatus:'PENDING_PAYMENT'},409,'PUT')
+await a('reservations/'+paid.reservationNo+'/cancel',{},409,'PUT')
+assert.equal((await find(a,paid.reservationNo)).status,'CONFIRMED')
+assert.equal((await b('reservations/mine?no='+paid.reservationNo)).items.length,0)
 assert.ok((await manager('admin/reservations')).every(o=>o.amount===undefined&&o.image==='badminton'))
 await Promise.all([cancel(a,paid.reservationNo),cancel(a,paid.reservationNo)])
 assert.equal((await find(a,paid.reservationNo)).paymentStatus,'REFUNDED')

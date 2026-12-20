@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record AdminOrder(String reservationNo, String name, String image, String student, String username,
+public record AdminOrder(String reservationNo, String name, String location, String image, String student, String username,
                          LocalDateTime startTime, LocalDateTime endTime, LocalDateTime createdAt, String status,
                          String cancelReason, LocalDateTime expireTime, BigDecimal amount, String paymentNo,
                          String paymentStatus, LocalDateTime paymentCreatedAt, LocalDateTime paidAt, String refundNo,

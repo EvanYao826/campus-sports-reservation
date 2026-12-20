@@ -4,7 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElDialog, ElMessage } from 'element-plus'
 import { Search, MapPin, Clock3, BookOpen, ChevronRight, LayoutGrid, ChevronDown, CalendarDays, Check, SlidersHorizontal, House, Sun } from 'lucide-vue-next'
-import { api, useSession, fail, hour, yuan, localTime, type Venue, type Slot, venueImage } from './api'
+import { ApiError, api, useSession, fail, hour, yuan, localTime, type Venue, type Slot, venueImage } from './api'
 import Activities from './Activities.vue'
 defineEmits(['rules'])
 const session=useSession(), router=useRouter()
@@ -67,6 +67,7 @@ watch(()=>session.auth, auth=>{
   pendingVenue.value=undefined
 })
 function choose(v: Venue){
+  uncertain.value=''
   chosen.value=v
   day.value=filterDay.value && days.value.some(d=>d.value===filterDay.value)?filterDay.value:today.value
   duration.value=durations.value.includes(filterMinutes.value)?filterMinutes.value:v.minMinutes
@@ -98,17 +99,32 @@ async function refresh(restoreStart?:string){
 }
 watch([dialog,day,duration],()=>refresh())
 watch(()=>session.user?.id,()=>refresh(selected.value?.start))
+const uncertain=ref('')
 async function reserve(){
   if(!session.user) return session.prompt('登录后可继续预约，提交前将重新检查时段')
-  if(!selected.value||!chosen.value) return
+  const slot=selected.value, venue=chosen.value
+  if(!slot || !venue || submitting.value || uncertain.value) return
+  const input={venueId:venue.id,start:slot.start,minutes:duration.value,expectedAmount:slot.amount,
+    expectedPaymentMinutes:venue.paymentMinutes,expectedCancelMinutes:venue.cancelMinutes,
+    expectedLocation:venue.location,expectedCheckinRevision:venue.checkinRevision}
   submitting.value=true
+  let no:string
   try {
-    await api('/reservations',{venueId:chosen.value.id,start:selected.value.start,minutes:duration.value,expectedAmount:selected.value.amount,
-      expectedPaymentMinutes:chosen.value.paymentMinutes,expectedCancelMinutes:chosen.value.cancelMinutes})
-    ElMessage.success(selected.value.amount?'时段已保留，请完成模拟支付':'预约成功')
-    dialog.value=false
-    await router.push('/orders')
-  } catch(e) {fail(e);await refresh()} finally{submitting.value=false}
+    const result=await api<{reservationNo:string}>('/reservations',input,'POST',AbortSignal.timeout(20000))
+    if(!result?.reservationNo) throw Error()
+    no=result.reservationNo
+  } catch(e) {
+    if(e instanceof ApiError && e.status<500 && e.status!==408) {
+      fail(e)
+      await refresh()
+    } else {
+      uncertain.value=venue.name+' '+slot.start.slice(0,10)+' '+hour(slot.start)+'–'+hour(slot.end)
+    }
+    return
+  } finally { submitting.value=false }
+  dialog.value=false
+  ElMessage.success(slot.amount?'时段已保留，请完成模拟支付':'预约成功')
+  await router.push({path:'/orders',query:{no}})
 }
 const reviews=ref<Venue>()
 </script>
@@ -168,26 +184,32 @@ const reviews=ref<Venue>()
   </div>
   <VenueReviews v-if="reviews" :venue="reviews" @close="reviews=undefined"/>
   <Activities preview />
-  <ElDialog v-model="dialog" :title="chosen?.name" width="660px" class="dialog booking" align-center>
-    <template v-if="chosen && today">
+  <ElDialog v-model="dialog" :title="chosen?.name" width="660px" class="dialog booking" align-center
+    :show-close="!submitting" :close-on-click-modal="!submitting" :close-on-press-escape="!submitting">
+    <div v-if="uncertain" role="alert">
+      <p>{{uncertain}} 的提交结果暂未确认，请先查询我的预约，避免重复提交。</p>
+      <RouterLink class="primary" to="/orders">查看我的预约</RouterLink>
+    </div>
+    <template v-else-if="chosen && today">
       <p class="description">{{chosen.location}} · {{chosen.description}}</p>
       <small>同场连续预约最多 {{chosen.maxMinutes/60}} 小时。{{chosen.price===null?'请以所选时段定价为准。':chosen.price===0?'免费预约。':'须在 '+chosen.paymentMinutes+' 分钟内且开场前支付。'}}{{chosen.cancelMinutes?'确认后须至少提前 '+chosen.cancelMinutes+' 分钟取消。':'可在开场前取消。'}}</small>
       <p class="checkin-rule">开场前后各 15 分钟内，在场地 {{chosen.checkinRadius}} 米范围内定位签到。</p>
       <small v-if="session.demoCheckin && !chosen.checkinRevision">当前为示例坐标，请先在后台「场地管理」校准签到范围。</small>
       <h4><CalendarDays :size="16"/>选择日期</h4>
-      <div class="days"><button v-for="d in days" :key="d.value" :class="{picked:day===d.value}" :aria-pressed="day===d.value" @click="day=d.value">{{d.label}}<b>{{d.value.slice(5).replace('-','/')}}</b></button></div>
+      <div class="days"><button v-for="d in days" :disabled="submitting" :key="d.value" :class="{picked:day===d.value}" :aria-pressed="day===d.value" @click="day=d.value">{{d.label}}<b>{{d.value.slice(5).replace('-','/')}}</b></button></div>
       <h4>预约时长</h4>
-      <div class="durations"><button v-for="m in durations" :key="m" :class="{picked:duration===m}" :aria-pressed="duration===m" @click="duration=m">{{m/60}} 小时</button></div>
+      <div class="durations"><button v-for="m in durations" :disabled="submitting" :key="m" :class="{picked:duration===m}" :aria-pressed="duration===m" @click="duration=m">{{m/60}} 小时</button></div>
+      <p v-if="!session.demoPayment && chosen.price!==0">尚未接入支付渠道，收费场地暂不可预约。</p>
       <h4>选择开始时间 <small>灰色时段不可选</small></h4>
       <div v-if="loading" class="empty">查询中…</div>
       <button v-else-if="availabilityError" @click="dialog=false;load()">刷新场地并重新选择</button>
       <p v-else-if="!slots.length">当天无符合时长的开放时段，请更换日期或时长。</p>
       <div class="slots" v-else>
-        <button v-for="s in slots" :key="s.start" :title="s.reason || hour(s.start)+'–'+hour(s.end)" :disabled="!!s.reason" :aria-pressed="selected===s" :class="{picked:selected===s}" @click="selected=s">{{hour(s.start)}}<small v-if="s.reason">{{s.reason}}</small><Check v-if="selected===s" :size="13"/></button>
+        <button v-for="s in slots" :key="s.start" :title="s.reason || hour(s.start)+'–'+hour(s.end)" :disabled="submitting || !!s.reason || (!session.demoPayment && s.amount>0)" :aria-pressed="selected===s" :class="{picked:selected===s}" @click="selected=s">{{hour(s.start)}}<small v-if="s.reason">{{s.reason}}</small><Check v-if="selected===s" :size="13"/></button>
       </div>
       <div class="confirm"><div v-if="selected"><b>{{hour(selected.start)}} – {{hour(selected.end)}}　{{yuan(selected.amount)}}</b>
         <small>{{selected.amount?'提交后需完成模拟支付':'提交后立即生效'}}</small></div><span v-else>请选择可用时段</span>
-        <button class="primary" :disabled="submitting || (!!session.user && !selected)" @click="reserve">{{session.user?'提交预约':'登录后预约'}}</button>
+        <button class="primary" :disabled="submitting || (!!session.user && !selected)" @click="reserve">{{submitting?'提交中…':session.user?'提交预约':'登录后预约'}}</button>
       </div>
     </template>
   </ElDialog>

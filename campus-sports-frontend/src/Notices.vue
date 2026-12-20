@@ -9,7 +9,7 @@ interface Notice {
   kind:string; reason:string; createdAt:string; readAt:string|null
 }
 const titles:Record<string,string> = {
-  UPCOMING:'即将开场', MAINTENANCE:'预约已取消', MAINTENANCE_REFUNDED:'维护取消 · 已退款',
+  LOCATION_UPDATED:'场地资料更新', UPCOMING:'即将开场', MAINTENANCE:'预约已取消', MAINTENANCE_REFUNDED:'维护取消 · 已退款',
   ADMIN_CANCELLED:'管理员取消预约', REFUNDED:'模拟退款已到账', COMPLETED:'已核实到场', NO_SHOW:'已标记爽约',
   CORRECTED_COMPLETED:'已更正为完成', CORRECTED_NO_SHOW:'已更正为爽约'
 }
@@ -37,7 +37,7 @@ async function view(no:string, notice?:Notice) {
   if (busy.value) return
   busy.value = true
   try {
-    const {items:orders,now}=await api<{items:Order[];now:string}>('/reservations/mine')
+    const {items:orders,now}=await api<{items:Order[];now:string}>('/reservations/mine?no='+encodeURIComponent(no))
     session.offset=localTime(now)-Date.now()
     const order = orders.find(o => o.reservationNo === no)
     if (!order) throw Error('未找到该预约订单')

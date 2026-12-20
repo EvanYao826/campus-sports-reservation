@@ -1,4 +1,5 @@
 // 仅在 sports-check 空白演示环境运行。临时调整价格、权限和通知表约束，勿与其他脚本并行。
+import {locationOf} from './client.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { client, login } from './client.mjs'
@@ -19,8 +20,9 @@ const original = (await admin('admin/roles')).roles.find(r=>r.code==='VENUE_MANA
 const day = new Date(Date.parse((await a('venues')).now.slice(0,10))+3*86400000).toISOString().slice(0,10)
 const time = h => day+'T'+h+':00:00'
 const plan = {venueId:1,startTime:time(10),endTime:time(13),reason:'维护回归'+stamp}
+const venue=locationOf((await a('venues')).items[0])
 const book = async (user,h,expectedAmount=15,code=201) => (await user('reservations',
-  {venueId:1,start:time(h),minutes:60,expectedAmount},code)).reservationNo
+  {...venue,venueId:1,start:time(h),minutes:60,expectedAmount},code)).reservationNo
 const mine = async (user,no) => (await user('reservations/my')).find(o=>o.reservationNo===no)
 const pay = (user,o) => user('payments/mock',{reservationNo:o.reservationNo,paymentNo:o.paymentNo,success:true})
 const notice = user => user('notices/my')
@@ -114,7 +116,7 @@ try {
   await revoke(manager,edited.id,403)
   await revoke(admin,edited.id)
   assert.equal((await mine(a,paid)).status,'CANCELLED')
-  await put(b,'reservations/'+adjacent+'/cancel',{},200)
+  await put(b,'reservations/'+adjacent+'/cancel',{expectedStatus:'PENDING_PAYMENT'},200)
 
   const again = await book(a,10)
   const check = orderId(again)
@@ -135,7 +137,7 @@ try {
   } finally {
     db("UPDATE reservation SET start_time='"+time(10)+"',end_time='"+time(11)+"' WHERE id="+check+";")
   }
-  await put(a,'reservations/'+again+'/cancel',{},200)
+  await put(a,'reservations/'+again+'/cancel',{expectedStatus:'CONFIRMED'},200)
 
   // 预约和维护并发。新订单先提交时必须重新确认范围，维护先提交时禁止下单。
   const initial = await preview(admin,plan)

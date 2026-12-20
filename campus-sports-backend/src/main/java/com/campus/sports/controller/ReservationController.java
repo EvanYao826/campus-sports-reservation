@@ -1,6 +1,7 @@
 package com.campus.sports.controller;
 
 import com.campus.sports.dto.ReservationRequest;
+import com.campus.sports.common.ReservationStatus;
 import com.campus.sports.service.AccountService;
 import com.campus.sports.service.CancellationService;
 import com.campus.sports.service.ReservationService;
@@ -32,18 +33,20 @@ public class ReservationController {
 
     @GetMapping({"/reservations/my", "/admin/reservations"})
     List<ReservationVO> orders(Principal principal) {
-        return reservations.orders(accounts.current(principal));
+        return reservations.orders(accounts.current(principal), null);
     }
 
+    record StudentCancellation(ReservationStatus expectedStatus) {}
+
     @PutMapping("/reservations/{no}/cancel")
-    CancellationService.Result cancel(Principal principal, @PathVariable String no) {
-        return cancellations.cancel(accounts.current(principal), no, null);
+    CancellationService.Result cancel(Principal principal, @PathVariable String no, @RequestBody StudentCancellation input) {
+        return cancellations.cancel(accounts.current(principal), no, null, input.expectedStatus());
     }
 
     record Bookings(java.time.LocalDateTime now, List<ReservationVO> items) {}
 
     @GetMapping("/reservations/mine")
-    Bookings mine(Principal principal) {
-        return new Bookings(com.campus.sports.utils.CampusTime.now(), orders(principal));
+    Bookings mine(Principal principal, @RequestParam(required = false) String no) {
+        return new Bookings(com.campus.sports.utils.CampusTime.now(), reservations.orders(accounts.current(principal), no));
     }
 }

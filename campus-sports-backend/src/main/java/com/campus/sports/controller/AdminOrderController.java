@@ -48,7 +48,7 @@ public class AdminOrderController {
 
     @PutMapping("/orders/{no}/cancel")
     CancellationService.Result cancel(Principal principal, @PathVariable String no, @RequestBody AdminCancellation input) {
-        return cancellations.cancel(accounts.current(principal), no, input);
+        return cancellations.cancel(accounts.current(principal), no, input, input.expectedStatus());
     }
 
     @PutMapping("/refunds/{no}/retry")

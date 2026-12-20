@@ -66,7 +66,7 @@
         SELECT COUNT(*) <include refid="filtered"/>
     </select>
     <select id="list" resultType="com.campus.sports.vo.AdminOrder">
-        SELECT r.reservation_no, r.venue_name_snapshot AS name, COALESCE(v.image,c.image) AS image,
+        SELECT r.reservation_no, r.venue_name_snapshot AS name, r.location_snapshot AS location, COALESCE(v.image,c.image) AS image,
                u.real_name AS student, u.username, r.start_time, r.end_time, r.created_at, r.status,
                ci.checkin_time, ci.checkin_method, ci.distance_meters, <include refid="attendance"/> AS attendance,
         <choose>

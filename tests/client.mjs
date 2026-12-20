@@ -37,3 +37,7 @@ export async function login(username,register=false,portal=['admin','manager'].i
   assert.equal((await request('auth/session')).user.username,username)
   return request
 }
+
+export function locationOf(venue) {
+  return {expectedLocation:venue.location,expectedCheckinRevision:venue.checkinRevision}
+}

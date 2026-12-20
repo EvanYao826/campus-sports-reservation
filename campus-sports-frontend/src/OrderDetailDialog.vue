@@ -84,6 +84,7 @@ async function submit() {
         <b v-if="order.amount!=null && !order.refundNo">{{price(order.amount)}}</b>
       </div>
       <dl class="record-fields">
+        <dt>下单地点</dt><dd>{{order.location || "原址未记录，请核实"}}</dd>
         <dt>预约人</dt><dd>{{order.student}} <small>{{order.username}}</small></dd>
         <template v-if="mode==='cancel'"><dt>预约号</dt><dd class="serial">{{order.reservationNo}}</dd></template>
         <template v-if="order.checkinTime">

@@ -63,7 +63,7 @@ public class ReservationLifecycleService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public Cancellation cancel(MemberVO actor, String no, AdminCancellation input) {
+    public Cancellation cancel(MemberVO actor, String no, AdminCancellation input, ReservationStatus expectedStatus) {
         boolean manual = input != null;
         String reason = "学生取消";
         if (manual) {
@@ -78,8 +78,8 @@ public class ReservationLifecycleService {
         }
         Reservation order = lock(no, manual ? null : actor.id());
         if (order.status == EXPIRED || order.status == CANCELLED) return new Cancellation(order.status, null);
-        if (manual && order.status != input.expectedStatus()) {
-            throw new ResponseStatusException(CONFLICT, "预约状态已变化，请刷新后确认退款方式");
+        if (order.status != expectedStatus) {
+            throw new ResponseStatusException(CONFLICT, "预约状态已变化，请核对最新金额与退款规则后重新确认取消");
         }
         if (order.status != PENDING_PAYMENT && order.status != CONFIRMED) {
             throw new ResponseStatusException(CONFLICT, "当前预约不能取消");

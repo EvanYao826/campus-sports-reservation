@@ -60,6 +60,15 @@ public interface VenueSettingsMapper {
     @Insert("INSERT INTO venue_photo(venue_id,image_key,content) VALUES(#{id},#{key},#{content})")
     void addPhoto(long id, String key, byte[] content);
 
+    @Insert("""
+            INSERT INTO user_notice(reservation_id,kind,message)
+            SELECT id,'LOCATION_UPDATED',IF(location_snapshot IS NULL,'场地地址已更新，原址未记录，请联系场馆核实。',
+                '场地资料已更新，本单仍按预约时的地点履约，请查看订单详情。如有疑问请联系场馆。')
+            FROM reservation WHERE venue_id=#{id} AND end_time>NOW()
+              AND (status='CONFIRMED' OR (status='PENDING_PAYMENT' AND expire_time>NOW()))
+            """)
+    void notifyAddressChange(long id);
+
     record Revisions(int scheduleRevision, int pricesRevision) {}
 
     @Select("SELECT schedule_revision,prices_revision FROM venue WHERE id=#{id}")
