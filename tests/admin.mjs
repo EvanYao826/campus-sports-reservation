@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import {client, login} from './client.mjs'
 
-assert.equal(process.env.SPORTS_URL, 'http://127.0.0.1:8181')
+import {isolated} from './isolated.mjs'
+isolated(8181,'sports-check')
 const stamp = String(Date.now())
 const [admin, teacher, student] = await Promise.all([
   login('admin'), login('manager'), login('s'+stamp, true)

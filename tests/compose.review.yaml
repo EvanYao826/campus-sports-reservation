@@ -1,0 +1,7 @@
+services:
+  app:
+    ports: !override
+      - "127.0.0.1:8191:8080"
+    volumes:
+      - /app/target
+      - ./.local/review-ui:/ui:ro

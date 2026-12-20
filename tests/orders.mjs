@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {client,login} from './client.mjs'
-assert.equal(process.env.SPORTS_URL,'http://127.0.0.1:8183')
+import {isolated} from './isolated.mjs'
+const testProject=isolated(8183,'sports-orders')
 
 const username='o'+Date.now()
 const [admin,manager,student]=await Promise.all([login('admin'),login('manager'),login(username,true)])
@@ -55,7 +56,7 @@ await put(student,base+'/'+paid+'/cancel',full,403)
 const receipt=(await mine(paid)).paymentNo
 assert.match(receipt,/^[a-f0-9]{32}$/)
 // 制造支付原额与预约快照不一致，验证退款登记失败后仍保留预约和收款。
-const changeAmount=amount=>execFileSync('docker',['compose','-p','sports-orders','exec','-T','db','sh','-c',
+const changeAmount=amount=>execFileSync('docker',['compose','-p',testProject,'exec','-T','db','sh','-c',
   'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u sports sports'],{
   input:"UPDATE payment_order SET amount="+amount+" WHERE payment_no='"+receipt+"';"
 })

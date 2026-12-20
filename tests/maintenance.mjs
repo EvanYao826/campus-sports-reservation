@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { client, login } from './client.mjs'
 
-assert.equal(process.env.SPORTS_URL, 'http://127.0.0.1:8181')
-const db = input => execFileSync('docker',['compose','-p','sports-check','exec','-T','db','sh','-c',
+import {isolated} from './isolated.mjs'
+const testProject=isolated(8181,'sports-check')
+const db = input => execFileSync('docker',['compose','-p',testProject,'exec','-T','db','sh','-c',
   'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u sports -N sports'],{input,encoding:'utf8'}).trim()
 const stamp = Date.now()
 const [a,b,admin,manager] = await Promise.all([login('ma'+stamp,true), login('mb'+stamp,true), login('admin'), login('manager')])

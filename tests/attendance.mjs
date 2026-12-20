@@ -5,8 +5,9 @@ import { execFileSync } from 'node:child_process'
 import { setTimeout as wait } from 'node:timers/promises'
 import { client, login } from './client.mjs'
 
-assert.equal(process.env.SPORTS_URL, 'http://127.0.0.1:8185')
-const db = input => execFileSync('docker',['compose','-p','sports-attendance','exec','-T','db','sh','-c',
+import {isolated} from './isolated.mjs'
+const testProject=isolated(8185,'sports-attendance')
+const db = input => execFileSync('docker',['compose','-p',testProject,'exec','-T','db','sh','-c',
   'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u sports -N sports'],{input,encoding:'utf8'}).trim()
 const username='att'+Date.now()
 const [admin,manager,a,b]=await Promise.all([login('admin'),login('manager'),login(username,true),login('student')])

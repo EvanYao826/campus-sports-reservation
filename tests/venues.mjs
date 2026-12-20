@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { client, login } from './client.mjs'
 
-assert.equal(process.env.SPORTS_URL, 'http://127.0.0.1:8182')
+import {isolated} from './isolated.mjs'
+isolated(8182,'sports-venues')
 const stamp=Date.now()
 const admin=await login('admin'), student=await login('v'+stamp,true), guest=client()
 const put=(actor,path,data,status=204)=>actor(path,data,status,'PUT')

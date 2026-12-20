@@ -4,7 +4,8 @@ import {execFileSync} from 'node:child_process'
 import {setTimeout as delay} from 'node:timers/promises'
 import {login} from './client.mjs'
 
-assert.equal(process.env.SPORTS_URL, 'http://127.0.0.1:8181')
+import {isolated} from './isolated.mjs'
+const testProject=isolated(8181,'sports-check')
 const student = await login('expiry' + Date.now(), true)
 const today = (await student('venues')).now.slice(0, 10)
 const day = new Date(Date.parse(today) + 6 * 86400000).toISOString().slice(0, 10)
@@ -18,7 +19,7 @@ assert.equal(order.status, 'PENDING_PAYMENT')
 const sql = `UPDATE reservation SET expire_time = NOW() - INTERVAL 1 SECOND
              WHERE reservation_no = '${reservationNo}' AND status = 'PENDING_PAYMENT';
              SELECT ROW_COUNT();`
-const changed = execFileSync('docker', ['compose', '-p', 'sports-check', 'exec', '-T', 'db',
+const changed = execFileSync('docker', ['compose', '-p', testProject, 'exec', '-T', 'db',
   'sh', '-c', 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u sports -N sports'], {input: sql, encoding: 'utf8'})
 assert.equal(changed.trim(), '1')
 for (let i = 0; i < 12 && (await find()).status !== 'EXPIRED'; i++) await delay(1000)

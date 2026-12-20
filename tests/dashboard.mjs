@@ -3,15 +3,16 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { client, login } from './client.mjs'
-assert.equal(process.env.SPORTS_URL,'http://127.0.0.1:8181')
+import {isolated} from './isolated.mjs'
+const testProject=isolated(8181,'sports-check')
 const admin=await login('admin'), manager=await login('manager')
 const report=async(user,days)=>(await user('admin/overview?days='+days)).report
 await client()('admin/overview?days=7',undefined,401)
 await (await login('student'))('admin/overview?days=7',undefined,401)
 await admin('admin/overview?days=8',undefined,400)
 assert.equal((await admin('admin/overview')).report,null)
-const db=input=>execFileSync('docker',['compose','-p','sports-check','exec','-T','db','sh','-c',
-  'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u sports sports'],{input,encoding:'utf8'})
+const db=input=>execFileSync('docker',['compose','-p',testProject,'exec','-T','db','sh','-c',
+  'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -u sports sports'],{input,encoding:'utf8'})
 const id=()=>randomUUID().replaceAll('-','')
 const first=id(), second=id(), cancelled=id(), payment=id(), refund=id()
 const today=await report(admin,1), week=await report(admin,7), scoped=await report(manager,7)
