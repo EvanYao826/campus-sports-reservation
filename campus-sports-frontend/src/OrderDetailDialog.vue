@@ -105,7 +105,7 @@ async function submit() {
       <form v-if="mode==='correct'" @submit.prevent="submit">
         <h4>{{order.status==='COMPLETED'?'已完成 → 已爽约':'已爽约 → 已完成'}}</h4>
         <textarea v-model.trim="reason" rows="3" maxlength="255" required placeholder="填写更正原因，学生可见" aria-label="更正原因"></textarea>
-        <p>保留原始记录并通知学生。仅已完成订单的评价生效，收退款记录不变。</p>
+        <p>保留原始记录并通知学生。更正为爽约后隐藏原评价，恢复完成后按原可见范围重新展示，收退款记录不变。</p>
         <footer><button class="outline" type="button" :disabled="busy" @click="mode='view'">返回</button>
           <button class="primary" :disabled="busy || !reason">确认更正</button></footer>
       </form>

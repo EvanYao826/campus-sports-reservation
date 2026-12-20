@@ -28,6 +28,8 @@ const create=(start,end,venue=1,status='CONFIRMED')=>{
 }
 const current=create(-20,20), other=create(-20,20,2), future=create(40,100)
 const missed=create(-180,-120), absent=create(-120,-60), cancelled=create(-20,20,1,'CANCELLED')
+const confirmed=await list(admin,'CONFIRMED')
+assert.deepEqual(confirmed.items.map(o=>o.reservationNo),[future])
 const text={rating:5,content:'  场地干净  ',visibility:'PUBLIC'}
 const area='admin/venues/1/checkin-area'
 const center=await admin(area)

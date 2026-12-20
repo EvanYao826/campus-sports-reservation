@@ -16,7 +16,7 @@ function paymentHint(o:Order) {
 }
 const route=useRoute()
 const receiptNo = ref(typeof route.query.no==='string'?route.query.no:''), reviewNo = ref('')
-const tabs = ['全部','待支付','待签到','进行中','历史订单']
+const tabs = ['全部','待支付','即将到场','进行中','历史订单']
 const history = ['VERIFY','COMPLETED','NO_SHOW','CANCELLED','EXPIRED','ARCHIVED']
 const filter = ref('')
 const justSigned = ref('')
@@ -39,7 +39,7 @@ const visible=computed(()=>items.value.filter(o=>{
   const group=category(a,clock.value)
   const priority=tabs.indexOf(group)-tabs.indexOf(category(b,clock.value))
   if(priority) return priority
-  if(group==='待签到') {
+  if(group==='即将到场' || group==='进行中') {
     const rank=(o:Order)=>checkinRank[displayStatus(o)] ?? 2
     if(rank(a)!==rank(b)) return rank(a)-rank(b)
   }
@@ -107,7 +107,7 @@ async function checkIn(o:Order) {
     if (!receipt) return
     Object.assign(o,receipt)
     justSigned.value=no
-    if (tab.value==='待签到') tab.value='进行中'
+    if (tab.value!=='全部') tab.value=category(o,clock.value)
     await nextTick()
     document.getElementById('order-'+no)?.scrollIntoView({block:'nearest'})
     api<number>('/notices/unread').then(n=>{ if(!disposed) session.unread=n }).catch(()=>{})

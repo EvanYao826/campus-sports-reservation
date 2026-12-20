@@ -16,10 +16,7 @@ export function windowLabel(o:Order) {
   return prefix+start.slice(11,16)+' – '+(o.checkinDeadline || o.endTime).slice(11,16)
 }
 export function category(o:Order,time:number) {
-  switch (bookingStatus(o,time)) {
-    case 'PENDING_PAYMENT': return '待支付'
-    case 'CONFIRMED': case 'CHECKIN_DUE': case 'CHECKIN_LATE': return '待签到'
-    case 'CHECKED_IN': return '进行中'
-    default: return '历史订单'
-  }
+  if (o.status==='PENDING_PAYMENT') return '待支付'
+  if (o.status!=='CONFIRMED' || localTime(o.endTime)<=time) return '历史订单'
+  return localTime(o.start)>time ? '即将到场' : '进行中'
 }

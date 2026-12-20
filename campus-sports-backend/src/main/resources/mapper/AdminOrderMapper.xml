@@ -46,6 +46,9 @@
                 <choose>
                     <when test="view == 'payments'">AND p.status=#{status}</when>
                     <when test="view == 'refunds'">AND f.status=#{status}</when>
+                    <when test="status == 'CONFIRMED'">
+                        AND r.status='CONFIRMED' AND (<include refid="attendance"/>) IS NULL
+                    </when>
                     <when test="status == 'IN_USE'">
                         AND r.status='CONFIRMED' AND ci.id IS NOT NULL AND r.start_time &lt;= #{now} AND r.end_time > #{now}
                     </when>
