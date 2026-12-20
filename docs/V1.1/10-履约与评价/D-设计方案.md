@@ -1,6 +1,6 @@
 # 10 履约与评价 · 设计方案
 
-> V1.1 · 决策已采纳，待独立评审 · 最后更新 2026-12-16
+> V1.1 · 决策已采纳，待独立评审 · 最后更新 2026-12-20
 >
 > 范围　10 履约与评价 · 依赖　[阶段需求](R-需求文档.md) 和 [总体设计](../D-设计方案.md)
 
@@ -14,16 +14,17 @@
 
 | 类型 | 路径或符号 | 责任 | 变更 |
 | --- | --- | --- | --- |
-| 履约 | `J/reservation/CheckinService.java`、`FinishReservationTask.java` | 签到、完成和核实缺席 | 新增 |
-| 评价 | `J/review/ReviewController.java` | 归属和评价校验 | 新增 |
+| 履约 | `J/service/AttendanceService.java` | 签到、完成和核实缺席 | 新增 |
+| 评价 | `J/controller/AttendanceController.java` | 归属和评价校验 | 新增 |
 | 表 | `reservation`、`reservation_checkin`、`reservation_review` | 记录结果、时间和操作人 | 复用 |
-| 页面 | `W/views/admin/reservation/`、`W/views/student/reservation/` | 签到、待核实、评分入口 | 修改 |
+| 页面 | `W/AdminOrders.vue`、`W/Orders.vue`、`W/VenueCheckinSettings.vue` | 签到、待核实、评分入口 | 修改 |
 
 ## 处理流程与边界
 
-- `PUT /api/admin/reservations/{id}/checkin` 按场地授权，锁定预约后仅受理 `CONFIRMED`。建议可签到区间为开始至结束前，记录 checkinTime、operatorId。重复签到返回原记录。签到不提前把状态改为完成。
-- 结束任务只处理到期且仍确认的订单。有签到转 `COMPLETED`，无签到按 Q7 核实后转 `NO_SHOW`。待核实是列表条件。取消、签到和结单竞争时重新读取状态和签到，不能覆盖已取消单。
-- 建议 `POST /api/reservations/{id}/reviews` 接收整数 rating 和文本 content，按 1–5 分、每单一评制作样例。服务端核对归属和 COMPLETED。页面提交成功后显示已评，爽约、取消、未完成不可评。
+- [到场签到流程图](../../到场签到流程.md)说明场地配置和异常分支。学生点击签到后提交一次定位到 `PUT /api/reservations/{no}/checkin`，服务端核验本人、时段、精度和距离。由 `CheckinPolicy` 按服务端环境决定是否允许粗略定位，所有环境均限制距离。只留取整后的距离，不保存学生经纬度。
+- `PUT /api/admin/reservations/{no}/checkin` 按场地授权人工补签。两种方式都锁定目标预约并检查 `CONFIRMED`。开场前 15 分钟起可签到，新订单自助截止为开场后 15 分钟，人工补签截止为场次结束，均不含截止时刻。有效旧单保留原截止时间。重复签到返回首次结果。签到不提前把状态改为完成。
+- 结束任务只处理到期且仍确认的订单。有签到转 `COMPLETED`，无签到按 Q7 人工核实后转 `COMPLETED` 或 `NO_SHOW`。待核实是列表条件。取消、签到和结单竞争时重新读取状态和签到，不能覆盖已取消单。
+- `POST /api/reservations/{no}/reviews` 接收整数 rating 和文本 content，按 1–5 分、每单一评制作样例。服务端核对归属和 COMPLETED。页面提交成功后显示已评，爽约、取消、未完成不可评。
 
 [决策记录](O-待确认问题.md) 涉及 Q6 维护覆盖在用订单、Q7 爽约判定。按 2026-12-16 采纳的方案 A 验收。
 
