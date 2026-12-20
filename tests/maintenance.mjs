@@ -65,10 +65,12 @@ try {
   const adjacent = await book(b,13)
   const impact = await preview(manager,plan)
   assert.equal(impact.affected,3)
-  assert.deepEqual(Object.keys(impact).sort(),['affected','previewKey'])
+  assert.deepEqual(Object.keys(impact).sort(),['affected','free','paid','previewKey','unpaid'])
   const submission = {...plan,previewKey:impact.previewKey}
   // 预览后，原待付单支付成功。维护必须改为登记退款。
   await pay(a,await mine(a,paid))
+  const totals=await preview(admin,plan)
+  assert.deepEqual([totals.free,totals.unpaid,totals.paid,totals.refundTotal],[1,1,1,15])
   const id = orderId(paid)
   db('ALTER TABLE user_notice ADD CONSTRAINT test_notice_failure CHECK (reservation_id <> '+id+');')
   try {

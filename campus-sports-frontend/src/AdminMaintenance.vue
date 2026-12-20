@@ -11,7 +11,7 @@ interface Plan {
   status:keyof typeof labels; affected:number; operator:string; createdAt:string
   revokedBy?:string; revokedAt?:string; replacesId?:number
 }
-interface Preview { affected:number; previewKey:string }
+interface Preview { free:number; unpaid:number; paid:number; refundTotal?:number; affected:number; previewKey:string }
 const path = '/admin/maintenance'
 const plans = ref<Plan[]>([]), venues = ref<Venue[]>([])
 const busy = ref(false), failed = ref(false), editing = ref(false), revoking = ref<Plan>()
@@ -161,6 +161,7 @@ async function revoke() {
             <dt>维护时段</dt><dd>{{draft.immediate?'即刻至 '+stamp(draft.endTime):period(draft)}}</dd>
             <dt>原因</dt><dd>{{draft.reason}}</dd>
           </dl>
+          <p v-if="preview.affected">免费 {{preview.free}} 单，待支付 {{preview.unpaid}} 单，已支付 {{preview.paid}} 单。<span v-if="preview.refundTotal!=null">预计退款 ¥{{preview.refundTotal.toFixed(2)}}。</span>以执行时的支付状态为准。</p>
           <p v-if="preview.affected">系统会通知学生，关闭待支付单，已付款项将全额模拟退回。已取消的预约无法恢复。</p>
           <p v-else-if="draft.replaceId">调整计划不会恢复此前取消的预约。</p>
         </template>

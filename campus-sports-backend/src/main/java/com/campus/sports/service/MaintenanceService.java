@@ -94,7 +94,12 @@ public class MaintenanceService {
                 + input.replaceId() + "|" + plans.latest(venue) + "|" + orders.stream().map(o -> o.reservationNo).toList()
                 + "|" + input.reason().strip();
         String key = UUID.nameUUIDFromBytes(snapshot.getBytes(StandardCharsets.UTF_8)).toString();
-        return new Impact(start, orders, new Preview(orders.size(), key));
+        long unpaid = orders.stream().filter(o -> o.status == PENDING_PAYMENT).count();
+        var paid = orders.stream().filter(o -> o.status == CONFIRMED && o.amount.signum() > 0).toList();
+        var total = roles.permissions(actor).contains("FINANCE_VIEW")
+                ? paid.stream().map(o -> o.amount).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add) : null;
+        return new Impact(start, orders, new Preview(orders.size(), key, orders.size() - unpaid - paid.size(),
+                unpaid, paid.size(), total));
     }
 
     @Transactional(readOnly = true)
