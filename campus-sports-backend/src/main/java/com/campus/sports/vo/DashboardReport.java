@@ -16,5 +16,5 @@ public record DashboardReport(LocalDate fromDate, LocalDate toDate,
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Recent(String reservationNo, String name, String image, String username,
-                         LocalDateTime startTime, LocalDateTime endTime, String status, BigDecimal amount) {}
+                         LocalDateTime startTime, LocalDateTime endTime, String status, String attendance, BigDecimal amount) {}
 }

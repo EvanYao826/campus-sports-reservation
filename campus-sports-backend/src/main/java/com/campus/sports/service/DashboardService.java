@@ -39,15 +39,21 @@ public class DashboardService {
         boolean venues = permissions.contains("VENUE_VIEW");
         boolean orders = permissions.contains("ORDER_VIEW");
         var time = now();
+        var attendance = orders && days != null ? reports.attendance(manager, time) : null;
         return new DashboardVO(permissions,
                 venues ? data.venues(manager, false) : null,
                 venues ? data.venues(manager, true) : null,
                 orders ? data.orders(manager, null, null) : null,
                 orders ? data.orders(manager, time.toLocalDate(), null) : null,
+                attendance == null ? null : attendance.todayTotal(),
+                attendance == null ? null : attendance.checkinDue(),
+                attendance == null ? null : attendance.inUse(),
                 orders ? data.orders(manager, null, time) : null,
                 actor.admin() ? users.count("students", "", "ACTIVE") : null,
                 actor.admin() ? users.count("staff", "", "ACTIVE") : null,
                 actor.admin() ? data.pendingActivities() : null,
+                days != null && orders && permissions.contains("ORDER_CHECKIN") ? data.pendingVerification(manager, time) : null,
+                days != null && actor.admin() && permissions.contains("FINANCE_VIEW") ? data.failedRefunds() : null,
                 time, days == null || !orders ? null : report(manager, time, days, venues, permissions.contains("FINANCE_VIEW")));
     }
 
@@ -63,6 +69,6 @@ public class DashboardService {
             amounts = new DashboardReport.Finance(received, refunded, received.subtract(refunded));
         }
         return new DashboardReport(start, today, reports.bookings(range), reports.courts(range),
-                reports.latest(manager, finance), amounts, manager == null ? reports.newStudents(range) : null);
+                reports.latest(manager, finance, time), amounts, manager == null ? reports.newStudents(range) : null);
     }
 }

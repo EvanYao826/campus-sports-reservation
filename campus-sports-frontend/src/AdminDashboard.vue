@@ -3,7 +3,8 @@ import { computed, ref } from 'vue'
 import { ArrowUpRight, Building2, CalendarCheck2, CalendarDays, ChevronRight, ClipboardCheck,
   Clock3, Contact, FileText, GraduationCap, RefreshCw, Wallet } from 'lucide-vue-next'
 import type { Overview } from './admin'
-import { hour, statusLabel, yuan, venueImage } from './api'
+import { orderLabels } from './orderAdmin'
+import { hour, yuan, venueImage } from './api'
 import { buildCharts } from './dashboard'
 import DashboardChart from './DashboardChart.vue'
 
@@ -37,8 +38,12 @@ const reminders=computed(()=>{
   const d=props.overview
   return [
     {name:'待审核活动',value:d.pendingActivities,path:'/admin/activities',icon:ClipboardCheck,color:'orange'},
+    {name:'漏签待核实',value:d.pendingVerification,path:'/admin/orders?scope=verify',icon:CalendarCheck2,color:'orange'},
+    {name:'退款失败',value:d.failedRefunds,path:'/admin/refunds?scope=failed',icon:Wallet,color:'amber'},
     {name:'待支付订单',value:d.pendingPayments,path:'/admin/orders?scope=pending',icon:Clock3,color:'amber'},
-    {name:'今日已预约',value:d.todayConfirmed,path:'/admin/orders?scope=today',icon:CalendarDays,color:'teal'},
+    {name:'今日预约总量',value:d.todayTotal,path:'/admin/orders?scope=today',icon:CalendarDays,color:'teal'},
+    {name:'当前待签到',value:d.checkinDue,path:'/admin/orders?scope=due',icon:Clock3,color:'amber'},
+    {name:'正在使用',value:d.inUse,path:'/admin/orders?scope=using',icon:CalendarCheck2,color:'teal'},
     {name:'已启用管理人员',value:d.staff,path:'/admin/staff',icon:Contact,color:'blue'}
   ].filter(r=>r.value!==null)
 })
@@ -130,7 +135,7 @@ const reminders=computed(()=>{
               <td><RouterLink :to="{path:'/admin/orders',query:{no:o.reservationNo}}"><div><img :src="venueImage(o.image)" alt="">{{o.name}}</div></RouterLink></td><td class="student">{{o.username}}</td>
               <td class="when">{{o.startTime.slice(0,10)}}　{{hour(o.startTime)}}–{{hour(o.endTime)}}</td>
               <td class="amount" v-if="report.finance">{{yuan(o.amount!)}}</td>
-              <td class="state"><span class="tag" :class="o.status">{{statusLabel[o.status]}}</span></td>
+              <td class="state"><span class="tag" :class="o.attendance || o.status">{{orderLabels[o.attendance || o.status]}}</span></td>
               <td class="order-action">
                 <RouterLink class="order-detail-link" :to="{path:'/admin/orders',query:{no:o.reservationNo}}">
                   <FileText :size="15" aria-hidden="true"/>订单详情
@@ -141,7 +146,7 @@ const reminders=computed(()=>{
         </div>
         <p v-else>暂无预约订单</p>
       </article>
-      <p class="footnote">有效预约按开场时间统计，含已确认、已完成和爽约订单。{{report.finance?'模拟收退款按发生时间统计。':''}}待办与最新预约不受日期筛选影响。</p>
+      <p class="footnote">有效预约按开场时间统计，含已确认、已完成和爽约订单。{{report.finance?'模拟收退款按发生时间统计。':''}}今日预约总量按开场日期计入所有状态。待办与最新预约不受日期筛选影响。</p>
     </template>
   </section>
 </template>

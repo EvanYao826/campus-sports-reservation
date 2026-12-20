@@ -16,7 +16,7 @@ public interface DashboardReportMapper {
             (#{manager} IS NULL OR EXISTS (SELECT 1 FROM venue_manager m
                 WHERE m.user_id = #{manager} AND m.venue_id = r.venue_id))
             """;
-    String VALID = " r.status IN ('CONFIRMED','COMPLETED','NO_SHOW') ";
+    String VALID = " r.status IN ('CONFIRMED','COMPLETED','NO_SHOW','ARCHIVED') ";
 
     @Select("""
             SELECT DATE(r.start_time) AS day, HOUR(r.start_time) AS start_hour, COUNT(*) AS total
@@ -37,13 +37,7 @@ public interface DashboardReportMapper {
             """)
     List<Court> courts(Range range);
 
-    @Select("""
-            SELECT r.reservation_no, r.venue_name_snapshot AS name, COALESCE(v.image,c.image) AS image, u.username,
-                   r.start_time,r.end_time,r.status, IF(#{finance}, r.amount, NULL) AS amount
-            FROM reservation r JOIN venue v ON v.id=r.venue_id JOIN venue_category c ON c.id=v.category_id
-            JOIN sys_user u ON u.id=r.user_id WHERE
-            """ + SCOPE + " ORDER BY r.id DESC LIMIT 5")
-    List<Recent> latest(Long manager, boolean finance);
+    List<Recent> latest(Long manager, boolean finance, java.time.LocalDateTime now);
 
     @Select("""
             SELECT COALESCE(SUM(p.amount),0) FROM payment_order p
@@ -65,4 +59,7 @@ public interface DashboardReportMapper {
             WHERE s.role_code='STUDENT' AND u.status='ACTIVE' AND u.created_at >= #{start} AND u.created_at < #{until}
             """)
     long newStudents(Range range);
+
+    record Attendance(long todayTotal, long checkinDue, long inUse) {}
+    Attendance attendance(Long manager, java.time.LocalDateTime now);
 }

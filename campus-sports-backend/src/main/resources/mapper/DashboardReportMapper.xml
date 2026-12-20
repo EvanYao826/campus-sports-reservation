@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.sports.mapper.DashboardReportMapper">
+    <sql id="scope">
+        <if test="manager != null">
+            AND EXISTS (SELECT 1 FROM venue_manager m WHERE m.venue_id=r.venue_id AND m.user_id=#{manager})
+        </if>
+    </sql>
+    <select id="latest" resultType="com.campus.sports.vo.DashboardReport$Recent">
+        SELECT r.reservation_no, r.venue_name_snapshot AS name, COALESCE(v.image,c.image) AS image, u.username,
+               r.start_time,r.end_time,r.status,
+               <include refid="com.campus.sports.mapper.AdminOrderMapper.attendance"/> AS attendance,
+               IF(#{finance}, r.amount, NULL) AS amount
+        FROM reservation r JOIN venue v ON v.id=r.venue_id JOIN venue_category c ON c.id=v.category_id
+        JOIN sys_user u ON u.id=r.user_id LEFT JOIN reservation_checkin ci ON ci.reservation_id=r.id
+        WHERE TRUE <include refid="scope"/> ORDER BY r.id DESC LIMIT 5
+    </select>
+    <select id="attendance" resultType="com.campus.sports.mapper.DashboardReportMapper$Attendance">
+        SELECT COUNT(CASE WHEN DATE(r.start_time)=DATE(#{now}) THEN 1 END) AS today_total,
+               COUNT(CASE WHEN <include refid="com.campus.sports.mapper.AdminOrderMapper.attendance"/>='CHECKIN_DUE'
+                          THEN 1 END) AS checkin_due,
+               COUNT(CASE WHEN r.status='CONFIRMED' AND ci.id IS NOT NULL
+                          AND r.start_time &lt;= #{now} AND r.end_time>#{now} THEN 1 END) AS in_use
+        FROM reservation r LEFT JOIN reservation_checkin ci ON ci.reservation_id=r.id
+        WHERE r.start_time &lt; DATE(#{now}) + INTERVAL 1 DAY + INTERVAL 15 MINUTE
+          AND r.end_time>=DATE(#{now}) <include refid="scope"/>
+    </select>
+</mapper>

@@ -25,4 +25,16 @@ public interface DashboardMapper {
 
     @Select("SELECT COUNT(*) FROM sport_activity WHERE status = 'PENDING'")
     long pendingActivities();
+
+    @Select("""
+            SELECT COUNT(*) FROM reservation r
+            WHERE r.status='CONFIRMED' AND r.end_time<=#{time}
+            AND NOT EXISTS (SELECT 1 FROM reservation_checkin c WHERE c.reservation_id=r.id)
+            AND (#{manager} IS NULL OR EXISTS
+                (SELECT 1 FROM venue_manager m WHERE m.user_id=#{manager} AND m.venue_id=r.venue_id))
+            """)
+    long pendingVerification(Long manager, LocalDateTime time);
+
+    @Select("SELECT COUNT(*) FROM refund_order WHERE status='FAILED'")
+    long failedRefunds();
 }
