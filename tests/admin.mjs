@@ -55,14 +55,37 @@ const day = new Date(Date.parse((await student('venues')).now.slice(0,10))+5*864
 const {reservationNo} = await student('reservations',{
   ...locationOf((await student('venues')).items[0]),venueId:1, start:day+'T15:00:00', minutes:60, expectedAmount:15
 },201)
-await student('reservations/'+reservationNo+'/cancel',{expectedStatus:'PENDING_PAYMENT'},200,'PUT')
+assert.equal((await admin(users+'/'+target.id+'/impact')).pending,1)
+const payment=(await student('reservations/my'))[0]
+await student('payments/mock',{reservationNo,paymentNo:payment.paymentNo,success:true})
+const proposal={title:'停用测试',sport:'篮球',organizer:'学生会',location:'西区',capacity:1,
+  startTime:day+'T15:00:00',endTime:day+'T17:00:00',description:'影响预览'}
+const activity=(await student('activities',proposal,201)).id
+await admin('admin/activities/'+activity+'/review',{decision:'APPROVED'},204,'PUT')
+const signup='activities/'+activity+'/registration'
+const conflict=await student(signup,{},409,'PUT')
+assert.equal(conflict.conflicts[0].name,'综合馆羽毛球场')
+await student(signup,{conflicts:conflict.conflicts},204,'PUT')
+const impact=()=>admin(users+'/'+target.id+'/impact')
+assert.deepEqual(await impact(),{confirmed:1,pending:0,inProgress:0,joined:1,hosted:1})
 await setAccess(target.id,'ADMIN',[],400)
 await setStatus(me.id,'DISABLED',409)
 await setAccess(me.id,role,[1],409)
 await setStatus(target.id,'DISABLED')
 assert.equal((await admin(users+'?group=students&keyword='+stamp+'&status=DISABLED')).total,1)
 await student('reservations/my',undefined,401)
+assert.deepEqual(await impact(),{confirmed:1,pending:0,inProgress:0,joined:1,hosted:1})
+await admin('admin/orders/'+reservationNo+'/cancel',{expectedStatus:'CONFIRMED',reason:'管理员核实',refund:'FULL'},200,'PUT')
+assert.equal((await admin('admin/orders/'+reservationNo)).order.refundStatus,'SUCCESS')
+const signups=users+'/'+target.id+'/signups'
+assert.equal((await admin(signups))[0].id,activity)
+const release=signups+'/'+activity+'/release'
+await admin(release,{reason:'已核实',revision:0},204,'PUT')
+assert.equal((await impact()).joined,0)
+assert.equal((await guest('activities/'+activity)).count,0)
+await admin(release,{reason:'已核实',revision:0},409,'PUT')
 await setStatus(target.id,'ACTIVE')
+await admin(release,{reason:'已核实',revision:0},409,'PUT')
 await student('reservations/my',undefined,401)
 await admin(users+'/staff',{...staff,role:'STUDENT'},400)
 await admin(users+'/staff',{...staff,venueIds:[999999]},400)

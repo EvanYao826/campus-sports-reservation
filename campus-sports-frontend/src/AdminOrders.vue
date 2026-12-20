@@ -149,6 +149,7 @@ onUnmounted(()=>{
 onMounted(()=>{
   window.addEventListener('focus',refreshAttendance)
   if (view==='orders') {
+    if (typeof route.query.keyword==='string') filters.value.keyword=route.query.keyword
     if (route.query.scope==='today') {
       filters.value.from=filters.value.to=props.overview.updatedAt.slice(0,10)
     } else if (route.query.scope==='due') filters.value.status='CHECKIN_DUE'

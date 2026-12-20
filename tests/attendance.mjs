@@ -28,6 +28,9 @@ const create=(start,end,venue=1,status='CONFIRMED')=>{
 }
 const current=create(-20,20), other=create(-20,20,2), future=create(40,100)
 const missed=create(-180,-120), absent=create(-120,-60), cancelled=create(-20,20,1,'CANCELLED')
+const impact=await admin('admin/users/'+(await a('auth/session')).user.id+'/impact')
+assert.equal(impact.inProgress,2)
+assert.equal(impact.confirmed,1)
 const confirmed=await list(admin,'CONFIRMED')
 assert.deepEqual(confirmed.items.map(o=>o.reservationNo),[future])
 const text={rating:5,content:'  场地干净  ',visibility:'PUBLIC'}

@@ -12,7 +12,7 @@ interface Notice {
   kind:string; reason:string; createdAt:string; readAt:string|null
 }
 const titles:Record<string,string> = {
-  ACTIVITY_APPROVED:'审核通过', ACTIVITY_REJECTED:'申报驳回', ACTIVITY_CHANGED:'活动安排变更', ACTIVITY_CANCELLED:'活动取消',
+  REGISTRATION_RELEASED:'管理员取消报名', ACTIVITY_APPROVED:'审核通过', ACTIVITY_REJECTED:'申报驳回', ACTIVITY_CHANGED:'活动安排变更', ACTIVITY_CANCELLED:'活动取消',
   LOCATION_UPDATED:'场地资料更新', UPCOMING:'即将开场', MAINTENANCE:'预约已取消', MAINTENANCE_REFUNDED:'维护取消 · 已退款',
   ADMIN_CANCELLED:'管理员取消预约', REFUNDED:'模拟退款已到账', COMPLETED:'已核实到场', NO_SHOW:'已标记爽约',
   CORRECTED_COMPLETED:'已更正为完成', CORRECTED_NO_SHOW:'已更正为爽约'

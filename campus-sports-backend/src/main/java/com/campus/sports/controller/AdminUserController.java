@@ -1,6 +1,7 @@
 package com.campus.sports.controller;
 
 import com.campus.sports.dto.*;
+import com.campus.sports.mapper.AdminUserMapper;
 import com.campus.sports.service.AccountService;
 import com.campus.sports.service.AdminUserService;
 import com.campus.sports.service.RoleService;
@@ -39,6 +40,24 @@ public class AdminUserController {
     @ResponseStatus(CREATED)
     AdminUserCreatedVO create(Principal principal, @RequestBody StaffCreateRequest input) {
         return new AdminUserCreatedVO(Long.toString(users.create(accounts.current(principal), input)));
+    }
+
+    @GetMapping("/users/{id}/impact")
+    AdminUserMapper.Impact impact(Principal principal, @PathVariable long id) {
+        return users.impact(accounts.current(principal), id);
+    }
+
+    @GetMapping("/users/{id}/signups")
+    List<AdminUserMapper.Signup> signups(Principal principal, @PathVariable long id) {
+        return users.futureSignups(accounts.current(principal), id);
+    }
+
+    record Release(Integer revision, String reason) {}
+
+    @PutMapping("/users/{id}/signups/{activity}/release")
+    @ResponseStatus(NO_CONTENT)
+    void release(Principal principal, @PathVariable long id, @PathVariable long activity, @RequestBody Release input) {
+        users.release(accounts.current(principal), id, activity, input.revision(), input.reason());
     }
 
     @PutMapping("/users/{id}/status")

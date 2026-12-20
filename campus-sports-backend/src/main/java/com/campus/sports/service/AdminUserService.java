@@ -5,6 +5,7 @@ import com.campus.sports.dto.StaffCreateRequest;
 import com.campus.sports.entity.Account;
 import com.campus.sports.mapper.AccountMapper;
 import com.campus.sports.mapper.AdminUserMapper;
+import com.campus.sports.mapper.ActivityMapper;
 import com.campus.sports.mapper.RoleMapper;
 import com.campus.sports.utils.AccountRules;
 import com.campus.sports.vo.*;
@@ -23,13 +24,15 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 public class AdminUserService {
     private final AdminUserMapper users;
+    private final ActivityMapper activities;
     private final AccountMapper accounts;
     private final RoleMapper roles;
     private final RoleService access;
     private final PasswordEncoder passwords;
 
     public AdminUserService(AdminUserMapper users, AccountMapper accounts, RoleMapper roles,
-                            RoleService access, PasswordEncoder passwords) {
+                            RoleService access, PasswordEncoder passwords, ActivityMapper activities) {
+        this.activities = activities;
         this.users = users;
         this.accounts = accounts;
         this.roles = roles;
@@ -46,6 +49,34 @@ public class AdminUserService {
         String term = keyword.strip();
         long total = users.count(group, term, status);
         return new PageVO<>(users.list(group, term, status, (long) (page - 1) * size, size), total, page, size);
+    }
+
+    public AdminUserMapper.Impact impact(MemberVO actor, long id) {
+        access.checkAdmin(actor);
+        if (!"STUDENT".equals(accounts.role(id))) throw new ResponseStatusException(NOT_FOUND, "学生不存在");
+        return users.impact(id, now());
+    }
+
+    public List<AdminUserMapper.Signup> futureSignups(MemberVO actor, long id) {
+        access.checkAdmin(actor);
+        return users.futureSignups(id);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void release(MemberVO actor, long id, long activity, Integer revision, String reason) {
+        lockTarget(actor, id);
+        if (!users.disabled(id) || !"STUDENT".equals(accounts.role(id))) {
+            throw new ResponseStatusException(CONFLICT, "仅可处理停用学生的报名");
+        }
+        if (reason == null || reason.isBlank() || reason.strip().length() > 200) {
+            throw new ResponseStatusException(BAD_REQUEST, "请填写 1–200 字取消原因");
+        }
+        var event = activities.lockPublished(activity);
+        if (event == null || !event.startTime.isAfter(now()) || revision == null || event.revision != revision
+                || activities.leave(activity, id) != 1) {
+            throw new ResponseStatusException(CONFLICT, "活动或报名已变化，请刷新核对");
+        }
+        users.notifyRelease(id, activity, actor.username(), reason.strip());
     }
 
     public List<Long> venueIds(MemberVO actor, long id) {

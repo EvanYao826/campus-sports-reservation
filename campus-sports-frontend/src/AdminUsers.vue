@@ -60,6 +60,31 @@ function saved() {
   load()
   emit('changed')
 }
+interface Signup {id:number;title:string;startTime:string;revision:number}
+const signups=ref<Signup[]>([])
+async function release(item:Signup) {
+  const target=changing.value
+  if (!target || saving.value || target.status!=='DISABLED') return
+  const reason=prompt('确认取消「'+target.username+'」的「'+item.title+'」报名并释放名额？请填写原因（学生可见，最多 200 字）')?.trim()
+  if(!reason) return
+  saving.value=true
+  try {
+    await api('/admin/users/'+target.id+'/signups/'+item.id+'/release',{revision:item.revision,reason},'PUT')
+    signups.value=signups.value.filter(s=>s.id!==item.id)
+    if(impact.value) impact.value.joined--
+    ElMessage.success('已释放名额并通知学生')
+  } catch(e) { fail(e) } finally { saving.value=false }
+}
+const impact=ref<{pending:number; confirmed:number; inProgress:number; joined:number; hosted:number}>()
+async function preview(user:AdminUser) {
+  if(saving.value) return
+  saving.value=true
+  try {
+    impact.value=props.staff ? undefined : await api('/admin/users/'+user.id+'/impact')
+    signups.value=!props.staff && user.status==='DISABLED' ? await api<Signup[]>('/admin/users/'+user.id+'/signups') : []
+    changing.value=user
+  } catch(e) { fail(e) } finally { saving.value=false }
+}
 async function changeStatus() {
   const target = changing.value
   if (!target || saving.value) return
@@ -108,7 +133,7 @@ async function changeStatus() {
           <div v-if="item.id!==session.user?.id" class="people-actions">
             <button v-if="staff" class="outline" @click="edit(item)">设置权限</button>
             <button v-else class="outline" @click="detail=item">查看详情</button>
-            <button class="outline" @click="changing=item">{{item.status==='ACTIVE'?'停用':'启用'}}</button>
+            <button class="outline" :disabled="saving" @click="preview(item)">{{item.status==='ACTIVE'?'停用':staff?'启用':'跟进 / 启用'}}</button>
           </div>
           <small v-else>当前账号</small>
         </article>
@@ -135,6 +160,15 @@ async function changeStatus() {
       <template v-if="changing">
         <p v-if="changing.status==='ACTIVE'">停用「{{changing.username}}」后，现有会话将失效。历史订单和活动记录会保留。</p>
         <p v-else>启用「{{changing.username}}」后，该账号可重新登录。</p>
+        <div v-if="impact">
+          <p>待支付 {{impact.pending}} 单，未来已确认 {{impact.confirmed}} 单，进行中 {{impact.inProgress}} 单。</p>
+          <p>未结束报名 {{impact.joined}} 项，主办活动（含待审）{{impact.hosted}} 项。</p>
+          <p>停用期间仍保留时段和名额。由系统管理员核实，按原单办理取消和退款。核实后可单独释放未开始的活动名额。</p>
+          <p v-for="s in signups" :key="s.id">{{s.title}} · {{s.startTime.slice(0,16).replace('T',' ')}}
+            <button class="outline" :disabled="saving" @click="release(s)">取消该报名</button>
+          </p>
+          <RouterLink :to="{path:'/admin/orders',query:{keyword:changing.username}}">查看该学生订单</RouterLink>
+        </div>
         <div class="people-actions">
           <button class="outline" :disabled="saving" @click="changing=undefined">取消</button>
           <button class="primary" :disabled="saving" @click="changeStatus">{{changing.status==='ACTIVE'?'确认停用':'确认启用'}}</button>
