@@ -25,6 +25,12 @@ public interface AccountMapper extends BaseMapper<Account> {
             """)
     Long sessionVersion(String login);
 
+    @Update("""
+            UPDATE sys_user SET password=#{encoded},auth_version=auth_version+1
+            WHERE id=#{id} AND auth_version=#{revision} AND status='ACTIVE'
+            """)
+    int changePassword(long id, long revision, String encoded);
+
     @Select("SELECT id FROM sys_user WHERE id = #{id} AND status = 'ACTIVE' FOR UPDATE")
     Long lockActive(long id);
 

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ElMessage } from 'element-plus'
 
 interface User { id: string; username: string; role: 'STUDENT' | 'ADMIN' | 'VENUE_MANAGER' }
-interface SessionData { user: User | null; csrf: string; profileRequired: boolean; demoCodes: boolean; demoCheckin: boolean }
+interface SessionData { user: User | null; csrf: string; profileRequired: boolean; demoCodes: boolean; demoCheckin: boolean; demoPayment:boolean; now:string }
 export interface Venue {
   reviews?: {average:number; total:number}
   id: number; name: string; location: string; sport: string; image: string; indoor: boolean
@@ -22,7 +22,7 @@ export interface Order {
 export const useSession = defineStore('session', {
   state: () => ({
     adminPortal: false, user: null as User | null, csrf: '', ready: false, expired: false, offline: false,
-    profileRequired: false, demoCodes: false, demoCheckin: false,
+    profileRequired: false, demoCodes: false, demoCheckin: false, demoPayment:false,
     auth: null as { hint: string; next: string; registering: boolean } | null,
     unread: 0, offset: 0
   }),
@@ -39,6 +39,8 @@ export const useSession = defineStore('session', {
       this.csrf = data.csrf
       this.profileRequired = data.profileRequired
       this.demoCodes = data.demoCodes
+      this.offset=localTime(data.now)-Date.now()
+      this.demoPayment=data.demoPayment
       this.demoCheckin = data.demoCheckin === true
       if (data.profileRequired && !this.auth) this.prompt()
       this.ready = true

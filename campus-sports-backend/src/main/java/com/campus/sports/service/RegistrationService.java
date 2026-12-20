@@ -26,6 +26,19 @@ public class RegistrationService {
         this.encoder = encoder;
     }
 
+    public void changePassword(String username, String current, String replacement) {
+        Account account = accounts.findByLogin(username);
+        AccountRules.checkPassword(replacement);
+        if (current == null || current.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72
+                || account == null || !encoder.matches(current, account.password)) {
+            throw new ResponseStatusException(BAD_REQUEST, "原密码不正确");
+        }
+        if (current.equals(replacement)) throw new ResponseStatusException(BAD_REQUEST, "新密码须与原密码不同");
+        if (accounts.changePassword(account.id, account.authVersion, encoder.encode(replacement)) != 1) {
+            throw new ResponseStatusException(CONFLICT, "账号信息已变更，请重新登录");
+        }
+    }
+
     public CodeReceiptVO send(String raw, String sessionId, String ip) {
         String contact = VerificationCodeService.normalize(raw);
         if (accounts.findByLogin(contact) != null) {

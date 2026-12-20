@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElDialog } from 'element-plus'
+import { ElDialog, ElMessage } from 'element-plus'
 import { BookOpen, ChevronDown, LogOut, UserRound } from 'lucide-vue-next'
 import { useSession, api, fail } from './api'
 import AuthDialog from './AuthDialog.vue'
@@ -33,7 +33,7 @@ watch([() => session.user?.id, () => route.path], ([id,path], _, onCleanup) => {
   })
 }, {immediate:true})
 watch(() => session.adminPortal, () => {
-  menu.value = rules.value = false
+  menu.value = rules.value = passwordDialog.value = false
 })
 watch(() => session.expired, async expired => {
   if (!expired || session.auth) return
@@ -48,6 +48,21 @@ watch(() => session.expired, async expired => {
   }
   session.prompt('登录已过期，请重新登录', next)
 })
+const passwordDialog=ref(false), saving=ref(false)
+const current=ref(''), replacement=ref(''), repeated=ref('')
+async function changePassword() {
+  if (saving.value) return
+  if (replacement.value!==repeated.value) return ElMessage.warning('两次新密码输入不一致')
+  saving.value=true
+  try {
+    await api('/auth/password',{current:current.value,replacement:replacement.value},'PUT')
+    passwordDialog.value=false
+    session.user=null
+    await router.replace('/')
+    await session.refresh()
+    session.prompt('密码已修改，请使用新密码登录')
+  } catch(e) { fail(e) } finally { saving.value=false }
+}
 function retry() { window.location.reload() }
 async function logout() {
   try {
@@ -73,7 +88,9 @@ async function logout() {
       <template v-if="session.user">
         <button class="user" :aria-expanded="menu" @click="menu=!menu"><i aria-hidden="true">{{ session.user.username[0] }}</i><span>{{ session.user.username }}</span><ChevronDown :size="15"/></button>
         <div v-if="menu" class="shade" @click="menu=false"></div>
-        <div v-if="menu" class="dropdown"><small>{{session.user.role==='STUDENT'?'学生':session.user.role==='ADMIN'?'系统管理员':'场馆管理员'}}</small><button @click="logout"><LogOut :size="16"/>退出登录</button></div>
+        <div v-if="menu" class="dropdown"><small>{{session.user.role==='STUDENT'?'学生':session.user.role==='ADMIN'?'系统管理员':'场馆管理员'}}</small>
+          <button v-if="!session.adminPortal" @click="menu=false;passwordDialog=true">修改密码</button>
+          <button @click="logout"><LogOut :size="16"/>退出登录</button></div>
       </template>
       <RouterLink v-else-if="session.adminPortal" to="/" class="ghost">返回学生端</RouterLink>
       <template v-else>
@@ -94,6 +111,16 @@ async function logout() {
     <b>02　支付与占位</b><p>免费场地提交即生效。收费场地请在订单倒计时结束前完成模拟支付，逾期自动释放。演示不会扣款。</p>
     <b>03　取消预约</b><p>未付款可随时取消。已确认预约按下单时的场地规则提前取消，已付款项全额模拟退回。</p>
     <b>04　到场签到</b><p>开场前 15 分钟至开场后 15 分钟内，请在场地范围内定位签到一次。签到后不可取消。错过截止时间请在场次结束前联系工作人员补签。</p></div>
+  </ElDialog>
+  <ElDialog v-model="passwordDialog" title="修改密码" width="420px" class="dialog" align-center
+    :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving" @closed="current=replacement=repeated=''">
+    <form class="light-form" @submit.prevent="changePassword">
+      <label>原密码<input type="password" v-model="current" autocomplete="current-password" required></label>
+      <label>新密码<input type="password" v-model="replacement" autocomplete="new-password" required minlength="8"></label>
+      <label>确认新密码<input type="password" v-model="repeated" autocomplete="new-password" required minlength="8"></label>
+      <p>新密码至少 8 位，最多 72 字节。修改后所有设备都需要重新登录。</p>
+      <button class="primary wide" :disabled="saving">确认修改</button>
+    </form>
   </ElDialog>
   <AuthDialog v-if="!session.adminPortal"/>
 </template>

@@ -24,10 +24,12 @@ public class AuthController {
     private final RegistrationService registration;
     private final CodeDeliveryService delivery;
     private final CheckinPolicy checkin;
+    private final boolean demoPayment;
     private final HttpSessionSecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
 
     public AuthController(AccountService accounts, RegistrationService registration, CodeDeliveryService delivery,
-                          CheckinPolicy checkin) {
+                          CheckinPolicy checkin, org.springframework.core.env.Environment environment) {
+        this.demoPayment = environment.matchesProfiles("demo");
         this.checkin = checkin;
         this.accounts = accounts;
         this.registration = registration;
@@ -38,7 +40,15 @@ public class AuthController {
     SessionVO session(Principal principal, CsrfToken token, HttpServletRequest request) {
         boolean pending = request.isUserInRole("PENDING");
         return new SessionVO(pending ? null : accounts.viewer(principal), token.getToken(), pending,
-                delivery.demo(), checkin.demo());
+                delivery.demo(), checkin.demo(), demoPayment, com.campus.sports.utils.CampusTime.now());
+    }
+
+    record PasswordChange(String current, String replacement) {}
+
+    @PutMapping("/auth/password")
+    @ResponseStatus(NO_CONTENT)
+    void changePassword(Principal principal, @RequestBody PasswordChange input) {
+        registration.changePassword(principal.getName(), input.current(), input.replacement());
     }
 
     @PostMapping("/auth/code")
