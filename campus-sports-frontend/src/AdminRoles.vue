@@ -7,9 +7,9 @@ import type { AccessOptions, Permission } from './admin'
 
 const data = ref<AccessOptions>(), selected = ref<Permission[]>([])
 const busy = ref(false), editing = ref(false)
-const priority: Permission[] = ['VENUE_VIEW','VENUE_OPEN','VENUE_SCHEDULE','VENUE_PRICE','VENUE_MAINTAIN','ORDER_VIEW','FINANCE_VIEW']
+const priority: Permission[] = ['VENUE_VIEW','VENUE_OPEN','VENUE_CHECKIN','VENUE_SCHEDULE','VENUE_PRICE','VENUE_MAINTAIN','ORDER_VIEW','ORDER_CHECKIN','FINANCE_VIEW']
 const options = computed(() => data.value?.permissions.filter(p => p.type==='VENUE').sort((a,b) => priority.indexOf(a.code)-priority.indexOf(b.code)) ?? [])
-const dependencies: Partial<Record<Permission,Permission>> = {VENUE_OPEN:'VENUE_VIEW', VENUE_PRICE:'VENUE_VIEW', VENUE_MAINTAIN:'VENUE_VIEW', VENUE_SCHEDULE:'VENUE_VIEW', FINANCE_VIEW:'ORDER_VIEW'}
+const dependencies: Partial<Record<Permission,Permission>> = {VENUE_OPEN:'VENUE_VIEW', VENUE_CHECKIN:'VENUE_VIEW', VENUE_PRICE:'VENUE_VIEW', VENUE_MAINTAIN:'VENUE_VIEW', VENUE_SCHEDULE:'VENUE_VIEW', ORDER_CHECKIN:'ORDER_VIEW', FINANCE_VIEW:'ORDER_VIEW'}
 
 async function load() {
   busy.value = true

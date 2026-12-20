@@ -64,9 +64,9 @@ public class RoleService {
                 || codes.stream().distinct().count() != codes.size()) {
             throw new ResponseStatusException(BAD_REQUEST, "请核对权限列表");
         }
-        var venueChanges = Set.of("VENUE_OPEN", "VENUE_SCHEDULE", "VENUE_PRICE", "VENUE_MAINTAIN");
+        var venueChanges = Set.of("VENUE_OPEN", "VENUE_SCHEDULE", "VENUE_PRICE", "VENUE_MAINTAIN", "VENUE_CHECKIN");
         if ((!codes.contains("VENUE_VIEW") && codes.stream().anyMatch(venueChanges::contains))
-                || (codes.contains("FINANCE_VIEW") && !codes.contains("ORDER_VIEW"))) {
+                || ((codes.contains("FINANCE_VIEW") || codes.contains("ORDER_CHECKIN")) && !codes.contains("ORDER_VIEW"))) {
             throw new ResponseStatusException(BAD_REQUEST, "请同时授予相应的查看权限");
         }
         var allowed = roles.options().stream().filter(p -> "VENUE".equals(p.type())).map(p -> p.code()).toList();

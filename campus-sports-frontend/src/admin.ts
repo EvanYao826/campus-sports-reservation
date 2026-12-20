@@ -1,5 +1,5 @@
 export type Role = 'ADMIN' | 'VENUE_MANAGER' | 'STUDENT'
-export type Permission = 'VENUE_VIEW' | 'ORDER_VIEW' | 'VENUE_OPEN' | 'VENUE_MANAGE' | 'VENUE_PRICE' | 'VENUE_SCHEDULE' | 'VENUE_MAINTAIN' | 'FINANCE_VIEW'
+export type Permission = 'VENUE_VIEW' | 'ORDER_VIEW' | 'ORDER_CHECKIN' | 'VENUE_OPEN' | 'VENUE_MANAGE' | 'VENUE_CHECKIN' | 'VENUE_PRICE' | 'VENUE_SCHEDULE' | 'VENUE_MAINTAIN' | 'FINANCE_VIEW'
   | 'USER_MANAGE' | 'ROLE_MANAGE' | 'ACTIVITY_REVIEW' | 'BOOKING' | 'ACTIVITY_JOIN'
 
 export interface DashboardReport {
@@ -7,7 +7,7 @@ export interface DashboardReport {
   toDate: string
   bookings: {day:string; startHour:number; total:number}[]
   courts: {id:number; name:string; sport:string; image:string; total:number}[]
-  latest: {reservationNo:string; name:string; image:string; username:string; startTime:string; endTime:string; status:string; amount?:number}[]
+  latest: {reservationNo:string; name:string; image:string; username:string; startTime:string; endTime:string; status:string; attendance?:string; amount?:number}[]
   finance?: {receipts:number; refunds:number; net:number}
   newStudents?: number
 }
@@ -19,10 +19,15 @@ export interface Overview {
   venueCount: number | null
   openVenues: number | null
   orderCount: number | null
+  todayTotal: number | null
+  checkinDue: number | null
+  inUse: number | null
   todayConfirmed: number | null
   pendingPayments: number | null
   students: number | null
   staff: number | null
+  pendingVerification: number | null
+  failedRefunds: number | null
   pendingActivities: number | null
 }
 
