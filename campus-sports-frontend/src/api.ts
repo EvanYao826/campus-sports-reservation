@@ -2,10 +2,12 @@ import { defineStore } from 'pinia'
 import { ElMessage } from 'element-plus'
 
 interface User { id: string; username: string; role: 'STUDENT' | 'ADMIN' | 'VENUE_MANAGER' }
-interface SessionData { user: User | null; csrf: string; profileRequired: boolean; demoCodes: boolean }
+interface SessionData { user: User | null; csrf: string; profileRequired: boolean; demoCodes: boolean; demoCheckin: boolean }
 export interface Venue {
+  reviews?: {average:number; total:number}
   id: number; name: string; location: string; sport: string; image: string; indoor: boolean
   description: string; hours: string[]; status: string; price: number | null
+  checkinRadius?:number; checkinRevision:number; hasCheckinStaff?:boolean
   advanceDays: number; minMinutes: number; maxMinutes: number; paymentMinutes: number; cancelMinutes: number
 }
 export interface Slot { start: string; end: string; amount: number; reason: string | null }
@@ -14,12 +16,13 @@ export interface Order {
   amount?: number; status: string; paymentStatus?: string; expireTime?: string
   cancelMinutes: number; refundNo?: string; student: string; location: string
   refundStatus?: string; refundAmount?: number; refundedAt?: string; cancelReason?: string
+  checkinDeadline: string; checkinTime?: string; checkinMethod?: 'LOCATION'|'MANUAL'; checkinRadius?: number; rating?: number; reviewContent?: string; visibility?: string
 }
 
 export const useSession = defineStore('session', {
   state: () => ({
     adminPortal: false, user: null as User | null, csrf: '', ready: false, expired: false, offline: false,
-    profileRequired: false, demoCodes: false,
+    profileRequired: false, demoCodes: false, demoCheckin: false,
     auth: null as { hint: string; next: string; registering: boolean } | null,
     unread: 0, offset: 0
   }),
@@ -36,6 +39,7 @@ export const useSession = defineStore('session', {
       this.csrf = data.csrf
       this.profileRequired = data.profileRequired
       this.demoCodes = data.demoCodes
+      this.demoCheckin = data.demoCheckin === true
       if (data.profileRequired && !this.auth) this.prompt()
       this.ready = true
       this.expired = false
@@ -84,7 +88,7 @@ export const hour = (value: string) => value.slice(11,16)
 export const yuan = (price: number | null) => price === null ? '未定价' : price ? '¥' + Number(price.toFixed(2)) : '免费'
 export const localTime = (stamp: string) => Date.parse(stamp.slice(0,19) + '+08:00')
 export const statusLabel: Record<string,string> = {
-  PENDING_PAYMENT:'待支付', CONFIRMED:'已预约', CANCELLED:'已取消', EXPIRED:'已超时', COMPLETED:'已完成', NO_SHOW:'已爽约'
+  PENDING_PAYMENT:'待支付', CONFIRMED:'已预约', CANCELLED:'已取消', EXPIRED:'已超时', COMPLETED:'已完成', NO_SHOW:'已爽约', ARCHIVED:'已归档'
 }
 
 export const refundLabels:Record<string,string>={SUCCESS:'已全额退款',PENDING:'退款处理中',FAILED:'退款失败，待处理'}

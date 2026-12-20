@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import VenueCheckinSettings from './VenueCheckinSettings.vue'
+import VenueReviews from './VenueReviews.vue'
 import { computed, ref } from 'vue'
 import { ElDialog, ElMessage } from 'element-plus'
 import { Plus, RefreshCw, Layers, Search } from 'lucide-vue-next'
-import { api, fail, yuan, type Venue, venueImage } from './api'
+import { api, fail, useSession, yuan, type Venue, venueImage } from './api'
 import type { Permission } from './admin'
 import { images, type Settings, type Category, type Details } from './venueSettings'
 import VenueCalendar from './VenueCalendar.vue'
@@ -13,6 +15,9 @@ const props = defineProps<{venues:Venue[]; permissions:Permission[]; busy:boolea
 const emit = defineEmits<{refresh:[]}>()
 const can = (code:Permission) => props.permissions.includes(code)
 const manage = computed(()=>can('VENUE_MANAGE'))
+const session=useSession()
+const batch=ref(false)
+const uncalibrated=computed(()=>props.venues.filter(v=>v.checkinRevision===0))
 const keyword = ref('')
 const visible = computed(()=>props.venues.filter(v=>(v.name+v.location+v.sport).includes(keyword.value.trim())))
 const titles = {categories:'分类管理', details:'场地资料', schedule:'开放日历', prices:'价格规则', policy:'预约规则'}
@@ -75,13 +80,14 @@ function save() {
           form.append('photo', photo.value, 'venue.jpg')
           body = form
         }
-        await api(base+(id?'/'+id:''), body, id?'PUT':'POST')
+        const result=await api<{id:number}>(base+(id?'/'+id:''), body, id?'PUT':'POST')
+        if (!id) area.value={id:result.id,name:details.value!.name}
       } else if (settings.value && id) {
         await api(base+'/'+id+'/'+section, settings.value[section], 'PUT')
       }
       dialog.value = false
       if (!id) keyword.value=''
-      ElMessage.success(id?'已保存'+titles[section]:'场地已创建，请核对日历和价格后恢复预约')
+      ElMessage.success(id?'已保存'+titles[section]:'场地已创建，请先配置签到范围')
     }
     emit('refresh')
   })
@@ -96,12 +102,18 @@ function remove(c:Category) {
 }
 function toggle(v:Venue) {
   const open = v.status!=='OPEN'
+  if (open && !v.checkinRadius) {
+    if (can('VENUE_CHECKIN')) area.value=v
+    else ElMessage.warning('请联系有权限的管理员设置签到范围')
+    return
+  }
   if (!confirm(open?'确认开放「'+v.name+'」？请先核对开放日历、价格和预约规则。':'暂停此场地的新预约？已有预约将保留。')) return
   run(async()=>{
     await api(base+'/'+v.id+'/opening',{open},'PUT')
     emit('refresh')
   })
 }
+const reviews=ref<Venue>(), area=ref<Pick<Venue,'id'|'name'>>()
 </script>
 
 <template>
@@ -109,6 +121,7 @@ function toggle(v:Venue) {
     <div class="heading">
       <h1>场地管理</h1>
       <div class="tools">
+        <button v-if="manage && session.demoCheckin && uncalibrated.length" class="outline" @click="batch=true">批量设置签到范围</button>
         <button v-if="manage" class="outline" @click="open('categories')"><Layers :size="16"/>分类管理</button>
         <button class="outline" :disabled="busy || working" @click="emit('refresh')"><RefreshCw :size="16"/>刷新</button>
         <button v-if="manage" class="primary" @click="open('details')"><Plus :size="16"/>新增场地</button>
@@ -125,11 +138,17 @@ function toggle(v:Venue) {
         <div class="details">
           <h3>{{v.name}}<span class="tag" :class="{closed:v.status!=='OPEN'}">{{v.status==='OPEN'?'开放中':'暂停预约'}}</span></h3>
           <p>{{v.sport}} · {{v.indoor?'室内':'室外'}} · {{v.location}}</p>
+          <p class="checkin-meta">
+            <span :class="{incomplete:!v.checkinRevision}">{{!v.checkinRadius?'签到范围未设置':(v.checkinRevision?'定位签到':'示例坐标，待校准')+' · '+v.checkinRadius+' 米'}}</span>
+            <RouterLink v-if="can('USER_MANAGE') && v.hasCheckinStaff===false" to="/admin/staff">未配签到人员，去分配</RouterLink>
+          </p>
           <div class="links">
+            <button @click="reviews=v">场地评价{{v.reviews?' · '+v.reviews.average.toFixed(1)+' 星':''}}</button>
             <button v-if="manage" @click="open('details',v)">编辑资料</button>
             <button v-if="can('VENUE_SCHEDULE')" @click="open('schedule',v)">开放日历</button>
             <button v-if="can('VENUE_PRICE')" @click="open('prices',v)">价格规则</button>
             <button v-if="manage" @click="open('policy',v)">预约规则</button>
+            <button v-if="can('VENUE_CHECKIN')" @click="area=v">签到范围</button>
           </div>
         </div>
         <div class="column"><small>今日开放</small>{{v.hours.join('、') || '今日休息'}}</div>
@@ -138,6 +157,9 @@ function toggle(v:Venue) {
       </article>
     </div>
 
+    <VenueCheckinSettings v-if="area" :venue="area" @saved="emit('refresh')" @close="area=undefined"/>
+    <VenueCheckinSettings v-if="batch" :batch="uncalibrated" @saved="emit('refresh')" @close="batch=false"/>
+    <VenueReviews v-if="reviews" :venue="reviews" managed @close="reviews=undefined"/>
     <ElDialog v-model="dialog" class="dialog" :title="mode==='details'&&!current?'新增场地':titles[mode]" width="660px"
       align-center destroy-on-close :close-on-click-modal="false" :show-close="!working" :close-on-press-escape="!working">
       <form class="venue-form" @submit.prevent="save">
@@ -192,6 +214,9 @@ function toggle(v:Venue) {
 .heading, .tools, .lookup, .links, .category-item { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .lookup { margin-bottom:16px; }
 .lookup .search { width:min(280px,100%); }
+.checkin-meta { flex-wrap:wrap; margin-top:4px; font-size:13px; }
+.checkin-meta .incomplete { color:#92500c; }
+.checkin-meta a { color:var(--accent); }
 .links { gap:6px 16px; margin-top:8px; font-size:13px; color:var(--accent); }
 .links button:hover, .category-item button:hover { text-decoration:underline; }
 .court .column { max-width:19%; overflow-wrap:anywhere; }

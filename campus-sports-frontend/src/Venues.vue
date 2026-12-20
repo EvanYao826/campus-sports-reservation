@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VenueReviews from './VenueReviews.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElDialog, ElMessage } from 'element-plus'
@@ -85,6 +86,7 @@ async function reserve(){
     await router.push('/orders')
   } catch(e) {fail(e);await refresh()} finally{submitting.value=false}
 }
+const reviews=ref<Venue>()
 </script>
 <template>
   <section class="hero">
@@ -118,12 +120,14 @@ async function reserve(){
       </button>
       <div class="body">
         <h3>{{v.name}}</h3>
+        <button v-if="v.reviews" class="score" @click="reviews=v">★ {{v.reviews.average.toFixed(1)}} · {{v.reviews.total}} 条评价 <ChevronRight :size="13"/></button>
+        <small v-else>暂无评价</small>
         <p><MapPin :size="15"/>{{v.location}}</p>
         <p><Clock3 :size="15"/>{{v.hours.join('、') || '今日休息'}}
-          <button v-if="!session.user && v.status==='OPEN'" class="browse-slots" @click="choose(v)">查看时段<ChevronRight :size="13"/></button>
+          <button v-if="!session.user && v.status==='OPEN' && v.checkinRadius" class="browse-slots" @click="choose(v)">查看时段<ChevronRight :size="13"/></button>
         </p>
         <div class="bottom"><b>{{yuan(v.price)}}<small v-if="v.price"> / 小时起</small></b>
-          <button class="primary" :disabled="v.status!=='OPEN'" @click="startBooking(v)">{{v.status!=='OPEN'?'暂停预约':'立即预约'}}</button>
+          <button class="primary" :disabled="v.status!=='OPEN' || !v.checkinRadius" @click="startBooking(v)">{{v.status!=='OPEN'||!v.checkinRadius?'暂停预约':'立即预约'}}</button>
         </div>
       </div>
     </article>
@@ -132,11 +136,14 @@ async function reserve(){
     <button v-if="failed" @click="load">重试</button>
     <button v-else-if="today" @click="query='';category='全部';fee='全部价格'">清空筛选</button>
   </div>
+  <VenueReviews v-if="reviews" :venue="reviews" @close="reviews=undefined"/>
   <Activities preview />
   <ElDialog v-model="dialog" :title="chosen?.name" width="660px" class="dialog booking" align-center>
     <template v-if="chosen && today">
       <p class="description">{{chosen.location}} · {{chosen.description}}</p>
       <small>同场连续预约最多 {{chosen.maxMinutes/60}} 小时。{{chosen.price===0?'免费预约。':'须在 '+chosen.paymentMinutes+' 分钟内且开场前支付。'}}{{chosen.cancelMinutes?'确认后须至少提前 '+chosen.cancelMinutes+' 分钟取消。':'可在开场前取消。'}}</small>
+      <p class="checkin-rule">开场前后各 15 分钟内，在场地 {{chosen.checkinRadius}} 米范围内定位签到。</p>
+      <small v-if="session.demoCheckin && !chosen.checkinRevision">当前为示例坐标，请先在后台「场地管理」校准签到范围。</small>
       <h4><CalendarDays :size="16"/>选择日期</h4>
       <div class="days"><button v-for="d in days" :key="d.value" :class="{picked:day===d.value}" :aria-pressed="day===d.value" @click="day=d.value">{{d.label}}<b>{{d.value.slice(5).replace('-','/')}}</b></button></div>
       <h4>预约时长</h4>
@@ -155,3 +162,8 @@ async function reserve(){
     </template>
   </ElDialog>
 </template>
+
+<style scoped>
+.checkin-rule { color:var(--text); font-size:13px; margin-top:6px; }
+.venue .score { color:#98580b; display:flex; gap:4px; align-items:center; padding:4px 0; font-size:13px; }
+</style>
