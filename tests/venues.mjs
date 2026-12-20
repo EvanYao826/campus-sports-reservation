@@ -101,6 +101,10 @@ await put(admin,path+'/policy',policy,409)
 assert.equal((await settings()).schedule.special.length,2)
 await put(admin,path+'/opening',{open:true},200)
 const slots=async(n,mins=60,status=200)=>(await guest('venues/'+id+'/availability?date='+day(n)+'&minutes='+mins,undefined,status)).slots
+const availability=async n=>(await guest('venues?date='+day(n)+'&minutes=60')).items.find(v=>v.id===id).availability
+assert.equal(await availability(1),'当日休息')
+assert.equal(await availability(2),'可预约')
+assert.equal(await availability(3),'未定价')
 assert.equal((await slots(1)).length,0)
 assert.equal((await slots(2))[0].amount,17.51)
 assert.equal((await slots(2))[0].start,day(2)+'T08:30:00')
@@ -146,4 +150,15 @@ for (let i=3;i<=10;i++) {
   assert.equal((await slots(i))[0].amount,d===6||d===0?2:1)
 }
 await put(admin,path+'/opening',{open:false},200)
+const baseRate={...rate,effectiveDate:today,endDate:null}
+await put(admin,path+'/prices',{revision:3,pricingType:'PAID',rates:[
+  {...baseRate,startTime:'01:00',endTime:'02:00',unitPrice:1},
+  {...baseRate,endTime:'12:00',unitPrice:30},
+  {...baseRate,startTime:'14:00',endTime:'16:00',unitPrice:20}
+]})
+assert.equal((await list())[0].price,20)
+await put(admin,path+'/schedule',{...schedule,revision:1,special:[{specialDate:today,startTime:'08:00',endTime:'12:00'}]})
+assert.equal((await list())[0].price,30)
+await put(admin,path+'/schedule',{...schedule,revision:2,special:[{specialDate:today,startTime:null,endTime:null}]})
+assert.equal((await list())[0].price,null)
 console.log('PASS 分类、图片、排期、特殊日期、角色授权、分段计价、有效期、预约规则与订单快照')

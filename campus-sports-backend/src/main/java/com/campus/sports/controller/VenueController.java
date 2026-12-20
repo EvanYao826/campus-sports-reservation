@@ -23,8 +23,10 @@ public class VenueController {
     }
 
     @GetMapping("/venues")
-    VenueListVO list() {
-        return venues.today();
+    VenueListVO list(Principal principal, @RequestParam(required = false) LocalDate date,
+                     @RequestParam(required = false) Integer minutes) {
+        var viewer = accounts.viewer(principal);
+        return venues.browse(date, minutes, viewer == null ? 0 : viewer.id());
     }
 
     @GetMapping("/venues/{id}/availability")

@@ -1,5 +1,7 @@
 package com.campus.sports.service;
 
+import com.campus.sports.entity.PriceRule;
+import com.campus.sports.entity.TimeBlock;
 import com.campus.sports.mapper.VenueMapper;
 import com.campus.sports.mapper.VenueReviewMapper;
 import com.campus.sports.mapper.VenueSettingsMapper;
@@ -31,23 +33,53 @@ public class VenueService {
         this.venues = venues;
     }
 
-    public VenueListVO today() {
+    @Transactional(readOnly = true)
+    public VenueListVO browse(LocalDate date, Integer minutes, long user) {
         LocalDateTime time = now();
-        return new VenueListVO(time, list(time.toLocalDate(), null, false));
+        var today = time.toLocalDate();
+        var day = date == null ? today : date;
+        if (day.isBefore(today) || day.isAfter(today.plusDays(30))
+                || minutes != null && (minutes < 30 || minutes > 720 || minutes % 30 != 0)) {
+            throw new ResponseStatusException(BAD_REQUEST, "请核对日期和时长");
+        }
+        if (minutes == null) return new VenueListVO(time, list(day, null, false, null));
+
+        // 批量查询当天占用和价格。与选场弹窗共用同一时段计算器。
+        var blocks = venues.blocks(null, user, day, day.plusDays(1), time);
+        var byVenue = blocks.stream().collect(Collectors.groupingBy(TimeBlock::venueId));
+        var mine = blocks.stream().filter(o -> user != 0 && o.userId() == user).toList();
+        var prices = venues.prices(null, day).stream().collect(Collectors.groupingBy(PriceRule::venueId));
+        return new VenueListVO(time, list(day, null, false, windows -> {
+            var venue = windows.get(0);
+            if (!"OPEN".equals(venue.status()) || venue.checkinRadius() == null) return "暂停预约";
+            if (venue.opens() == null) return "当日休息";
+            if (day.isAfter(today.plusDays(venue.advanceDays()))) return "未到可约日期";
+            if (minutes < venue.minMinutes() || minutes > venue.maxMinutes()) return "时长不符";
+            var occupied = new java.util.ArrayList<>(byVenue.getOrDefault(venue.id(), List.of()));
+            mine.stream().filter(o -> o.venueId() != venue.id()).forEach(occupied::add);
+            var calculator = new SlotCalculator(user, time, occupied, prices.getOrDefault(venue.id(), List.of()));
+            var reasons = windows.stream().flatMap(w -> calculator.slots(w, day, minutes).stream())
+                    .filter(s -> s.start().isAfter(time)).map(SlotVO::reason).collect(Collectors.toSet());
+            if (reasons.contains(null)) return "可预约";
+            if (reasons.size() == 1) return reasons.iterator().next();
+            return "暂无可约时段";
+        }));
     }
 
     public List<VenueDayVO> managed(MemberVO actor) {
         roles.require(actor, "VENUE_VIEW");
-        return list(now().toLocalDate(), actor.manager() ? actor.id() : null, true);
+        return list(now().toLocalDate(), actor.manager() ? actor.id() : null, true, null);
     }
 
-    private List<VenueDayVO> list(LocalDate day, Long manager, boolean managed) {
+    private List<VenueDayVO> list(LocalDate day, Long manager, boolean managed,
+                                  java.util.function.Function<List<VenueVO>, String> availability) {
         var staffed = managed && manager == null ? venues.staffed() : null;
         var scores = reviews.scores(managed, manager).stream().collect(Collectors.toMap(VenueReviewMapper.Score::venueId, s -> s));
         return venues.list(day, day.getDayOfWeek().getValue(), null, manager).stream()
                 .collect(Collectors.groupingBy(VenueVO::id, LinkedHashMap::new, Collectors.toList()))
                 .values().stream().map(w -> VenueDayVO.from(w, scores.get(w.get(0).id()),
-                        staffed == null ? null : staffed.contains(w.get(0).id()))).toList();
+                        staffed == null ? null : staffed.contains(w.get(0).id()),
+                        availability == null ? null : availability.apply(w))).toList();
     }
 
     @Transactional

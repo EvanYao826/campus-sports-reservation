@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import VenueReviews from './VenueReviews.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElDialog, ElMessage } from 'element-plus'
 import { Search, MapPin, Clock3, BookOpen, ChevronRight, LayoutGrid, ChevronDown, CalendarDays, Check, SlidersHorizontal, House, Sun } from 'lucide-vue-next'
@@ -10,9 +10,12 @@ defineEmits(['rules'])
 const session=useSession(), router=useRouter()
 const venues=ref<Venue[]>([]), category=ref('全部'), query=ref(''), fee=ref('全部价格')
 const today=ref(''), day=ref(''), duration=ref(60), chosen=ref<Venue>(), selected=ref<Slot>()
+const filterDay=ref(''), filterMinutes=ref(60), onlyAvailable=ref(false)
+const maxDate=computed(()=>today.value?new Date(Date.parse(today.value)+30*86400000).toISOString().slice(0,10):'')
 const dialog=ref(false), loading=ref(false), failed=ref(false), submitting=ref(false)
 const slots=ref<Slot[]>([]), availabilityError=ref(false)
 const filtered=computed(()=>venues.value.filter(v=>
+  (!onlyAvailable.value || (v.availability==='可预约' && (session.demoPayment || v.price===0))) &&
   (category.value==='全部'||category.value===v.sport) &&
   (fee.value==='全部价格'||(fee.value==='免费')===(v.price===0)) &&
   (v.name+v.sport+v.location).includes(query.value.trim())))
@@ -24,16 +27,34 @@ const days=computed(()=>Array.from({length:1+(chosen.value?.advanceDays ?? 0)},(
   const dt=new Date(Date.parse(today.value)+i*86400000)
   return {value:dt.toISOString().slice(0,10),label:i===0?'今天':i===1?'明天':'周'+'日一二三四五六'[dt.getUTCDay()]}
 }))
+let listSequence=0
 async function load(){
+  const id=++listSequence
   failed.value=false
+  const params=new URLSearchParams({minutes:String(filterMinutes.value)})
+  if(filterDay.value) params.set('date',filterDay.value)
   try {
-    const data=await api<{items:Venue[];now:string}>('/venues')
-    venues.value=data.items
+    const data=await api<{items:Venue[];now:string}>('/venues?'+params)
+    if(id!==listSequence) return
+    venues.value=data.items.map(v=>!session.demoPayment && v.price!==0 && v.availability==='可预约'
+      ? {...v,availability:'收费预约暂停'} : v)
     today.value=data.now.slice(0,10)
     session.offset=localTime(data.now)-Date.now()
-  } catch(e){ failed.value=true;fail(e) }
+  } catch(e){ if(id===listSequence){failed.value=true;venues.value=[];fail(e)} }
 }
-onMounted(load)
+function sync(){
+  if(document.hidden || submitting.value) return
+  const campusDay=new Date(Date.now()+session.offset+8*3600000).toISOString().slice(0,10)
+  if (filterDay.value && filterDay.value<campusDay) filterDay.value=''
+  if (dialog.value && day.value<campusDay) day.value=campusDay
+  load()
+}
+watch([filterDay,filterMinutes,()=>session.user?.id],()=>{venues.value=[];load()})
+onMounted(()=>{load();document.addEventListener('visibilitychange',sync)})
+const midnight=setInterval(()=>{
+  if(today.value && today.value!==new Date(Date.now()+session.offset+8*3600000).toISOString().slice(0,10)) sync()
+},30000)
+onUnmounted(()=>{clearInterval(midnight);document.removeEventListener('visibilitychange',sync)})
 const pendingVenue=ref<Venue>()
 function startBooking(v: Venue){
   if(session.user) return choose(v)
@@ -47,8 +68,11 @@ watch(()=>session.auth, auth=>{
 })
 function choose(v: Venue){
   chosen.value=v
-  day.value=today.value
-  duration.value=v.minMinutes
+  day.value=filterDay.value && days.value.some(d=>d.value===filterDay.value)?filterDay.value:today.value
+  duration.value=durations.value.includes(filterMinutes.value)?filterMinutes.value:v.minMinutes
+  if ((filterDay.value && day.value!==filterDay.value) || duration.value!==filterMinutes.value) {
+    ElMessage.info('所选日期或时长超出本场地规则，请重新选择')
+  }
   dialog.value=true
 }
 let seq=0
@@ -112,6 +136,12 @@ const reviews=ref<Venue>()
       <label class="select"><SlidersHorizontal :size="16"/><select aria-label="价格" v-model="fee"><option>全部价格</option><option>免费</option><option>收费</option></select><ChevronDown :size="15"/></label>
     </div>
   </div>
+  <div class="availability-filter">
+    <label>预约日期 <input type="date" :value="filterDay || today" :min="today" :max="maxDate"
+      @change="filterDay=($event.target as HTMLInputElement).value"></label>
+    <label>时长 <select v-model="filterMinutes"><option v-for="m in 24" :key="m" :value="m*30">{{m/2}} 小时</option></select></label>
+    <label><input type="checkbox" v-model="onlyAvailable"> 只看有可约时段</label>
+  </div>
   <div class="grid venues">
     <article v-for="v in filtered" :key="v.id" class="venue">
       <button class="photo" @click="choose(v)" :aria-label="'查看'+v.name">
@@ -123,25 +153,25 @@ const reviews=ref<Venue>()
         <button v-if="v.reviews" class="score" @click="reviews=v">★ {{v.reviews.average.toFixed(1)}} · {{v.reviews.total}} 条评价 <ChevronRight :size="13"/></button>
         <small v-else>暂无评价</small>
         <p><MapPin :size="15"/>{{v.location}}</p>
-        <p><Clock3 :size="15"/>{{v.hours.join('、') || '今日休息'}}
+        <p><Clock3 :size="15"/>{{v.hours.join('、')}} {{v.availability}}
           <button v-if="!session.user && v.status==='OPEN' && v.checkinRadius" class="browse-slots" @click="choose(v)">查看时段<ChevronRight :size="13"/></button>
         </p>
-        <div class="bottom"><b>{{yuan(v.price)}}<small v-if="v.price"> / 小时起</small></b>
-          <button class="primary" :disabled="v.status!=='OPEN' || !v.checkinRadius" @click="startBooking(v)">{{v.status!=='OPEN'||!v.checkinRadius?'暂停预约':'立即预约'}}</button>
+        <div class="bottom"><b v-if="!v.hours.length">当日休息</b><b v-else>{{yuan(v.price)}}<small v-if="v.price"> / 小时起</small></b>
+          <button class="primary" :disabled="v.status!=='OPEN' || !v.checkinRadius || (!session.demoPayment && v.price!==0)" @click="startBooking(v)">{{v.status!=='OPEN'||!v.checkinRadius||(!session.demoPayment && v.price!==0)?'暂停预约':'立即预约'}}</button>
         </div>
       </div>
     </article>
   </div>
   <div v-if="!filtered.length" class="empty">{{failed?'场地加载失败':today?'没有符合条件的场地':'加载中…'}}
     <button v-if="failed" @click="load">重试</button>
-    <button v-else-if="today" @click="query='';category='全部';fee='全部价格'">清空筛选</button>
+    <button v-else-if="today" @click="query='';category='全部';fee='全部价格';onlyAvailable=false;filterDay='';filterMinutes=60">清空筛选</button>
   </div>
   <VenueReviews v-if="reviews" :venue="reviews" @close="reviews=undefined"/>
   <Activities preview />
   <ElDialog v-model="dialog" :title="chosen?.name" width="660px" class="dialog booking" align-center>
     <template v-if="chosen && today">
       <p class="description">{{chosen.location}} · {{chosen.description}}</p>
-      <small>同场连续预约最多 {{chosen.maxMinutes/60}} 小时。{{chosen.price===0?'免费预约。':'须在 '+chosen.paymentMinutes+' 分钟内且开场前支付。'}}{{chosen.cancelMinutes?'确认后须至少提前 '+chosen.cancelMinutes+' 分钟取消。':'可在开场前取消。'}}</small>
+      <small>同场连续预约最多 {{chosen.maxMinutes/60}} 小时。{{chosen.price===null?'请以所选时段定价为准。':chosen.price===0?'免费预约。':'须在 '+chosen.paymentMinutes+' 分钟内且开场前支付。'}}{{chosen.cancelMinutes?'确认后须至少提前 '+chosen.cancelMinutes+' 分钟取消。':'可在开场前取消。'}}</small>
       <p class="checkin-rule">开场前后各 15 分钟内，在场地 {{chosen.checkinRadius}} 米范围内定位签到。</p>
       <small v-if="session.demoCheckin && !chosen.checkinRevision">当前为示例坐标，请先在后台「场地管理」校准签到范围。</small>
       <h4><CalendarDays :size="16"/>选择日期</h4>
@@ -164,6 +194,9 @@ const reviews=ref<Venue>()
 </template>
 
 <style scoped>
+.availability-filter { display:flex; align-items:center; gap:10px 20px; flex-wrap:wrap; margin:0 0 18px; font-size:14px; }
+.availability-filter label { display:flex; gap:6px; align-items:center; }
+.availability-filter input,.availability-filter select { color:var(--text); background:white; border:1px solid var(--line); border-radius:7px; padding:6px; font:inherit; accent-color:var(--accent); }
 .checkin-rule { color:var(--text); font-size:13px; margin-top:6px; }
 .venue .score { color:#98580b; display:flex; gap:4px; align-items:center; padding:4px 0; font-size:13px; }
 </style>

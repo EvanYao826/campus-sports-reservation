@@ -16,7 +16,7 @@ class SlotCalculatorTest {
     private static final LocalDate DAY = LocalDate.of(2027, 5, 1);
     private static final LocalTime OPEN = LocalTime.of(9, 0);
     private static final LocalTime CLOSE = OPEN.plusHours(2);
-    private static final PriceRule PRICE = new PriceRule(OPEN, CLOSE, new BigDecimal("15.01"));
+    private static final PriceRule PRICE = new PriceRule(1, OPEN, CLOSE, new BigDecimal("15.01"));
     private static final VenueVO VENUE = new VenueVO(1, "一号场", "东区", "网球", "tennis", false,
             "", "OPEN", OPEN, CLOSE, PRICE.unitPrice(), 7, 60, 120, 10, 120, 100, 1);
 
@@ -27,8 +27,8 @@ class SlotCalculatorTest {
     @Test
     void roundsOnlyAfterCombiningRates() {
         var middle = OPEN.plusMinutes(30);
-        var first = new PriceRule(OPEN, middle, new BigDecimal("10.01"));
-        var second = new PriceRule(middle, CLOSE, PRICE.unitPrice());
+        var first = new PriceRule(1, OPEN, middle, new BigDecimal("10.01"));
+        var second = new PriceRule(1, middle, CLOSE, PRICE.unitPrice());
         var slots = slots(List.of(), first, second);
         assertEquals(new BigDecimal("12.51"), slots.get(0).amount());
         assertEquals(new BigDecimal("15.01"), slots.get(1).amount());

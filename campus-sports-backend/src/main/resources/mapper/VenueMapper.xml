@@ -7,10 +7,12 @@
                IF(x.venue_id IS NULL,s.end_time,x.end_time) AS closes,
                v.advance_days,v.min_minutes,v.max_minutes,v.payment_minutes,v.cancel_minutes,
                CASE WHEN v.pricing_type = 'FREE' THEN 0 ELSE
-                   (SELECT MIN(unit_price) FROM venue_price_rule p
+                   MIN((SELECT MIN(unit_price) FROM venue_price_rule p
                     WHERE p.venue_id = v.id AND p.effective_date &lt;= #{day}
                       AND p.day_type IN ('ALL', IF(#{weekday} &lt;= 5,'WEEKDAY','WEEKEND'))
-                      AND (p.end_date IS NULL OR p.end_date >= #{day}))
+                      AND (p.end_date IS NULL OR p.end_date >= #{day})
+                      AND p.start_time &lt; IF(x.venue_id IS NULL,s.end_time,x.end_time)
+                      AND p.end_time > IF(x.venue_id IS NULL,s.start_time,x.start_time))) OVER (PARTITION BY v.id)
                END AS price
         FROM venue v JOIN venue_category c ON c.id = v.category_id
         LEFT JOIN venue_calendar x ON x.venue_id = v.id AND x.special_date = #{day}

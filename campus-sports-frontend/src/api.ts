@@ -6,7 +6,7 @@ interface SessionData { user: User | null; csrf: string; profileRequired: boolea
 export interface Venue {
   reviews?: {average:number; total:number}
   id: number; name: string; location: string; sport: string; image: string; indoor: boolean
-  description: string; hours: string[]; status: string; price: number | null
+  availability?: string; description: string; hours: string[]; status: string; price: number | null
   checkinRadius?:number; checkinRevision:number; hasCheckinStaff?:boolean
   advanceDays: number; minMinutes: number; maxMinutes: number; paymentMinutes: number; cancelMinutes: number
 }

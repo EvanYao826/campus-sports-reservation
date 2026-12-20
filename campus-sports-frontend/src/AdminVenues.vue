@@ -166,7 +166,7 @@ const reviews=ref<Venue>(), area=ref<Pick<Venue,'id'|'name'>>()
           </div>
         </div>
         <div class="column"><small>今日开放</small>{{v.hours.join('、') || '今日休息'}}</div>
-        <div class="column"><small>今日价格</small>{{yuan(v.price)}}{{v.price?' / 小时起':''}}</div>
+        <div class="column"><small>今日价格</small>{{v.hours.length?yuan(v.price):"今日休息"}}{{v.hours.length && v.price?' / 小时起':''}}</div>
         <button class="outline" v-if="can('VENUE_OPEN')" @click="toggle(v)" :disabled="busy || working">{{v.status==='OPEN'?'暂停预约':'恢复预约'}}</button>
       </article>
     </div>
