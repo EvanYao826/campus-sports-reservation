@@ -12,7 +12,7 @@ public interface ReservationMapper extends BaseMapper<Reservation> {
     List<ReservationVO> orders(@Param("user") long user, @Param("role") String role, @Param("finance") boolean finance);
 
     @Select("""
-            SELECT id, status, amount, start_time, expire_time, cancel_minutes FROM reservation
+            SELECT id, status, amount, start_time, end_time, venue_id, expire_time, cancel_minutes, checkin_revision, checkin_deadline FROM reservation
             WHERE reservation_no = #{no} AND (#{user} IS NULL OR user_id = #{user}) FOR UPDATE
             """)
     Reservation lock(@Param("no") String no, @Param("user") Long user);
@@ -40,4 +40,7 @@ public interface ReservationMapper extends BaseMapper<Reservation> {
             VALUES (#{id}, #{actor}, #{action}, #{finance})
             """)
     void event(long id, Long actor, String action, boolean finance);
+
+    @Select("SELECT EXISTS(SELECT 1 FROM reservation_checkin WHERE reservation_id=#{id})")
+    boolean checkedIn(long id);
 }

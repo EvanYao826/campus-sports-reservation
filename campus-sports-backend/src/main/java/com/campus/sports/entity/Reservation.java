@@ -20,6 +20,9 @@ public class Reservation {
     public BigDecimal amount;
     public String priceSnapshot;
     public int cancelMinutes;
+    public Integer checkinRevision;
+    @com.baomidou.mybatisplus.annotation.TableField(exist = false)
+    public LocalDateTime checkinDeadline;
     public LocalDateTime expireTime;
     public ReservationStatus status;
 }
