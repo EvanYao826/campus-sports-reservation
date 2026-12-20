@@ -31,7 +31,7 @@ public interface AdminOrderMapper {
     List<AdminOrder.Attempt> attempts(String no);
 
     @Select("""
-            SELECT e.action, u.username AS actor, e.occurred_at
+            SELECT e.action, u.username AS actor, e.reason, e.occurred_at
             FROM reservation_event e JOIN reservation r ON r.id=e.reservation_id
             LEFT JOIN sys_user u ON u.id=e.actor_id
             WHERE r.reservation_no=#{no} AND (#{finance} OR NOT e.finance_only) ORDER BY e.id DESC

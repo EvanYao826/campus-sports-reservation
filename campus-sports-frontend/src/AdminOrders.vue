@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, nextTick } from 'vue'
+import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { RefreshCw, Search, ChevronRight, ChevronLeft, ChevronDown, FileSearch, FileText,
   RotateCcw, Copy, CalendarDays, SlidersHorizontal, ArrowRight, CircleAlert } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
-import { api, fail, hour, venueImage } from './api'
+import { api, fail, hour, localTime, venueImage } from './api'
 import type { Overview } from './admin'
 import { views, payments, refunds, price, type OrderRow } from './orderAdmin'
 import OrderDetailDialog from './OrderDetailDialog.vue'
@@ -20,7 +20,21 @@ const blank = () => ({keyword:'', status:'', venueId:'', from:'', to:''})
 const filters = ref(blank())
 const selected = ref('')
 const sheet = ref<HTMLElement>()
-const dashboardScope = ref(view==='orders' ? route.query.scope : undefined)
+const verify = ref(false)
+const dashboardScope = ref(typeof route.query.scope==='string' ? route.query.scope : undefined)
+const shortcuts = [{key:'',name:'全部订单'},{key:'today',name:'今日订单'},{key:'CHECKIN_DUE',name:'待签到'},{key:'VERIFY',name:'漏签处理'}]
+const shortcut = ref('')
+function quick(key:string) {
+  filters.value=blank()
+  if (key==='today') filters.value.from=filters.value.to=props.overview.updatedAt.slice(0,10)
+  else filters.value.status=key
+  search()
+  shortcut.value=key
+}
+function openRow(o:OrderRow, action=false) {
+  verify.value=action && actionLabel(o)==='核实到场'
+  selected.value=o.reservationNo
+}
 const expanded = ref(Boolean(dashboardScope.value))
 const filterCount = computed(()=>[filters.value.status, filters.value.venueId, filters.value.from || filters.value.to].filter(Boolean).length)
 const rows = ref<OrderRow[]>([]), total = ref(0), page = ref(1), size = ref(10)
@@ -28,7 +42,7 @@ const finance = computed(()=>props.overview.permissions.includes('FINANCE_VIEW')
 const pages = computed(()=>Math.max(1, Math.ceil(total.value / size.value)))
 const busy = ref(false), error = ref(false)
 const number = (o:OrderRow) => view==='orders' ? o.reservationNo : view==='payments' ? o.paymentNo! : o.refundNo!
-const status = (o:OrderRow) => view==='orders' ? o.status : view==='payments' ? o.paymentStatus! : o.refundStatus!
+const status = (o:OrderRow) => view==='orders' ? o.attendance || o.status : view==='payments' ? o.paymentStatus! : o.refundStatus!
 const date = (o:OrderRow) => view==='orders' ? o.startTime
   : view==='payments' ? o.paymentCreatedAt || o.paidAt : o.refundCreatedAt || o.refundedAt
 const extra = (o:OrderRow) => view==='orders' ? o.createdAt : view==='payments' ? o.paidAt : o.refundedAt
@@ -45,6 +59,16 @@ async function copyNumber(o:OrderRow) {
   } catch {
     ElMessage.warning('无法访问剪贴板，请在订单详情中复制')
   }
+}
+function actionLabel(o:OrderRow) {
+  if (view==='orders' && props.overview.permissions.includes('ORDER_CHECKIN')) {
+    if (o.attendance==='CHECKIN_DUE' || o.attendance==='CHECKIN_LATE') return '人工补签'
+    if (o.attendance==='VERIFY') return '核实到场'
+  }
+  return '订单详情'
+}
+function overdue(o:OrderRow) {
+  return view==='orders' && o.attendance==='VERIFY' && localTime(props.overview.updatedAt)-localTime(o.endTime)>=86400000
 }
 function note(o:OrderRow) {
   if (view==='refunds') return o.refundReason
@@ -93,6 +117,7 @@ function search() {
     ElMessage.warning('结束日期不能早于开始日期')
     return
   }
+  shortcut.value=filters.value.status && !filters.value.from && !filters.value.to ? filters.value.status : ''
   dashboardScope.value=undefined
   applied.value = {...filters.value}
   load()
@@ -113,14 +138,27 @@ function refresh() {
   loadVenues()
   load(page.value)
 }
+function refreshAttendance() {
+  if (view==='orders' && !document.hidden && !busy.value && !selected.value) load(page.value)
+}
+const refreshTimer=setInterval(refreshAttendance,30000)
+onUnmounted(()=>{
+  clearInterval(refreshTimer)
+  window.removeEventListener('focus',refreshAttendance)
+})
 onMounted(()=>{
+  window.addEventListener('focus',refreshAttendance)
   if (view==='orders') {
     if (route.query.scope==='today') {
       filters.value.from=filters.value.to=props.overview.updatedAt.slice(0,10)
-      filters.value.status='CONFIRMED'
-    } else if (route.query.scope==='pending') filters.value.status='PENDING_PAYMENT'
+    } else if (route.query.scope==='due') filters.value.status='CHECKIN_DUE'
+    else if (route.query.scope==='using') filters.value.status='IN_USE'
+    else if (route.query.scope==='verify') filters.value.status='VERIFY'
+    else if (route.query.scope==='pending') filters.value.status='PENDING_PAYMENT'
     if (typeof route.query.no==='string' && /^[0-9a-f]{32}$/.test(route.query.no)) selected.value=route.query.no
   }
+  if (view==='refunds' && route.query.scope==='failed') filters.value.status='FAILED'
+  shortcut.value=dashboardScope.value==='today'?'today':filters.value.status
   applied.value={...filters.value}
   loadVenues()
   load()
@@ -137,6 +175,9 @@ onMounted(()=>{
       <button class="outline" :disabled="busy" @click="refresh"><RefreshCw :size="17" :class="{spinning:busy}"/>刷新</button>
     </div>
 
+    <div v-if="view==='orders'" class="quick" role="group" aria-label="订单快捷筛选">
+      <button v-for="s in shortcuts" :key="s.key" :aria-pressed="s.key===shortcut && (!!s.key || !filtered)" @click="quick(s.key)">{{s.name}}</button>
+    </div>
     <form class="ledger-filters" :class="{expanded,limited:!canViewVenues}" @submit.prevent="search">
       <div class="field keyword">
         <label for="ledger-search">关键词</label>
@@ -189,7 +230,7 @@ onMounted(()=>{
     </form>
 
     <div v-if="dashboardScope" class="scope-note">
-      <span>{{dashboardScope==='today'?'今日已预约':'待支付订单'}}</span>
+      <span>{{dashboardScope==='today'?'今日预约总量':dashboardScope==='due'?'当前待签到':dashboardScope==='using'?'正在使用':dashboardScope==='verify'?'漏签待核实':dashboardScope==='failed'?'退款失败':'待支付订单'}}</span>
       <button @click="reset">查看全部</button>
     </div>
     <div ref="sheet" class="sheet" :aria-busy="busy">
@@ -211,7 +252,7 @@ onMounted(()=>{
               <div class="venue-info">
                 <img :src="venueImage(o.image)" alt="" loading="lazy">
                 <div>
-                  <button type="button" class="name" :title="o.name" @click="selected=o.reservationNo">{{o.name}}</button>
+                  <button type="button" class="name" :title="o.name" @click="openRow(o)">{{o.name}}</button>
                   <button type="button" class="reference" :title="number(o)" :aria-label="'复制'+config.number+' '+number(o)" @click="copyNumber(o)">
                     <span>{{number(o).slice(0,8)}}…{{number(o).slice(-6)}}</span><Copy :size="14" aria-hidden="true"/>
                   </button>
@@ -234,10 +275,12 @@ onMounted(()=>{
               <strong>{{price(view==='refunds'?o.refundAmount!:o.amount!)}}</strong>
               <small v-if="note(o)" :title="note(o)">{{note(o)}}</small>
             </td>
-            <td class="state"><span class="badge" :class="status(o)">{{config.labels[status(o)]}}</span></td>
+            <td class="state"><span class="badge" :class="status(o)">{{config.labels[status(o)]}}</span>
+              <small v-if="overdue(o)" class="late">已超 24 小时</small>
+            </td>
             <td class="order-action">
-              <button class="order-detail-link" type="button" aria-haspopup="dialog" @click="selected=o.reservationNo">
-                <FileText :size="16" aria-hidden="true"/>订单详情
+              <button class="order-detail-link" type="button" aria-haspopup="dialog" @click="openRow(o,true)">
+                <FileText :size="16" aria-hidden="true"/>{{actionLabel(o)}}
               </button>
             </td>
           </tr>
@@ -267,7 +310,7 @@ onMounted(()=>{
         </nav>
       </footer>
     </div>
-    <OrderDetailDialog v-if="selected" :no="selected" @close="selected=''" @changed="refresh"/>
+    <OrderDetailDialog v-if="selected" :no="selected" :verify="verify" @close="selected=''" @changed="refresh"/>
   </section>
 </template>
 <style scoped src="./styles/ledger.css"></style>

@@ -2,14 +2,18 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElDialog, ElMessage } from 'element-plus'
 import { RotateCcw, Ban, CircleAlert, CheckCircle2 } from 'lucide-vue-next'
-import { api, fail, hour, statusLabel, venueImage } from './api'
-import { actions, payments, price, refunds, stamp, type OrderDetail } from './orderAdmin'
+import { api, fail, hour, venueImage, useSession } from './api'
+import { actions, orderLabels, payments, price, refunds, stamp, type OrderDetail } from './orderAdmin'
 
-const props = defineProps<{no:string}>()
+const props = defineProps<{no:string; verify?:boolean}>()
+const session=useSession()
 const emit = defineEmits<{close:[]; changed:[]}>()
 const visible = ref(true), busy = ref(false), loading = ref(true)
 const detail = ref<OrderDetail>(), order = computed(()=>detail.value?.order)
-const mode = ref<'view'|'cancel'|'retry'>('view')
+const mode = ref<'view'|'cancel'|'retry'|'verify'|'correct'>('view')
+const result = ref('')
+const attendanceAction = computed(() => detail.value?.canManageAttendance && order.value?.attendance)
+const canCheckin = computed(()=>attendanceAction.value==='CHECKIN_DUE' || attendanceAction.value==='CHECKIN_LATE')
 const reason = ref(''), refund = ref(''), simulateFailure = ref(false)
 const paid = computed(()=>order.value?.paymentStatus==='SUCCESS' && order.value.status==='CONFIRMED')
 const url = '/admin/orders/'+encodeURIComponent(props.no)
@@ -20,7 +24,10 @@ async function load() {
   catch(e){ detail.value=undefined; fail(e); visible.value=false; emit('changed') }
   finally { loading.value=false }
 }
-onMounted(load)
+onMounted(async () => {
+  await load()
+  if (props.verify && attendanceAction.value==='VERIFY') mode.value='verify'
+})
 function start(action:'cancel'|'retry') {
   mode.value=action
   reason.value=''
@@ -32,7 +39,17 @@ async function submit() {
   if (!o || busy.value) return
   busy.value=true
   try {
-    if (mode.value==='retry') {
+    if (mode.value==='correct') {
+      await api('/admin/reservations/'+props.no+'/correction',{expectedStatus:o.status,reason:reason.value},'PUT')
+      ElMessage.success('已更正履约结果并通知学生')
+    } else if (mode.value==='verify') {
+      await api('/admin/reservations/'+props.no+'/attendance',{result:result.value},'PUT')
+      ElMessage.success(result.value==='COMPLETED'?'已核实到场，预约已完成':'已标记为爽约')
+    } else if (mode.value==='view' && canCheckin.value) {
+      const receipt=await api<{checkinMethod:string}>('/admin/reservations/'+props.no+'/checkin',{},'PUT')
+      ElMessage.success(receipt.checkinMethod==='LOCATION'?'学生已定位签到':'已补签，场次结束后自动完成')
+      visible.value=false
+    } else if (mode.value==='retry') {
       await api('/admin/refunds/'+o.refundNo+'/retry',{},'PUT')
       ElMessage.success('已按原退款单全额模拟退款')
     } else if (mode.value==='cancel') {
@@ -47,7 +64,7 @@ async function submit() {
   } catch(e) { fail(e) }
   finally {
     mode.value='view'
-    await load()
+    if (visible.value) await load()
     busy.value=false
     emit('changed')
   }
@@ -57,18 +74,22 @@ async function submit() {
 <template>
   <ElDialog v-model="visible" class="dialog" width="570px" align-center :close-on-click-modal="false"
     :show-close="!busy" :close-on-press-escape="!busy" @closed="emit('close')"
-    :title="mode==='cancel'?'人工取消预约':mode==='retry'?'核对退款':'订单详情'">
+    :title="mode==='cancel'?'人工取消预约':mode==='retry'?'核对退款':mode==='correct'?'更正履约结果':mode==='verify'?'核实到场情况':'订单详情'">
     <div v-if="loading" class="empty">加载中…</div>
     <div v-else-if="detail && order" class="order-info">
       <div class="intro">
         <img :src="venueImage(order.image)" alt="">
-        <div><strong>{{order.name}}</strong><span class="tag" :class="order.status">{{statusLabel[order.status]}}</span>
+        <div><strong>{{order.name}}</strong><span class="tag" :class="order.attendance || order.status">{{orderLabels[order.attendance || order.status]}}</span>
           <div>{{order.startTime.slice(0,10)}}　{{hour(order.startTime)}} – {{hour(order.endTime)}}</div></div>
         <b v-if="order.amount!=null && !order.refundNo">{{price(order.amount)}}</b>
       </div>
       <dl class="record-fields">
         <dt>预约人</dt><dd>{{order.student}} <small>{{order.username}}</small></dd>
         <template v-if="mode==='cancel'"><dt>预约号</dt><dd class="serial">{{order.reservationNo}}</dd></template>
+        <template v-if="order.checkinTime">
+          <dt>{{order.checkinMethod==='LOCATION'?'定位签到':'人工登记'}}</dt>
+          <dd>{{stamp(order.checkinTime)}}<span v-if="order.distanceMeters!=null"> · 距场地中心约 {{order.distanceMeters}} 米</span></dd>
+        </template>
         <template v-if="order.expireTime && order.status==='PENDING_PAYMENT'">
           <dt>支付截止</dt><dd>{{stamp(order.expireTime)}}</dd>
         </template>
@@ -80,7 +101,22 @@ async function submit() {
           <dt>款项处理</dt><dd>已收款，不退款</dd>
         </template>
       </dl>
-      <form v-if="mode==='cancel'" @submit.prevent="submit">
+      <form v-if="mode==='correct'" @submit.prevent="submit">
+        <h4>{{order.status==='COMPLETED'?'已完成 → 已爽约':'已爽约 → 已完成'}}</h4>
+        <textarea v-model.trim="reason" rows="3" maxlength="255" required placeholder="填写更正原因，学生可见" aria-label="更正原因"></textarea>
+        <p>保留原始记录并通知学生。仅已完成订单的评价生效，收退款记录不变。</p>
+        <footer><button class="outline" type="button" :disabled="busy" @click="mode='view'">返回</button>
+          <button class="primary" :disabled="busy || !reason">确认更正</button></footer>
+      </form>
+      <form v-else-if="mode==='verify'" @submit.prevent="submit">
+        <h4>场次已结束，未查到签到记录</h4>
+        <label><input type="radio" v-model="result" value="COMPLETED" required :disabled="busy">已到场，完成预约</label>
+        <label><input type="radio" v-model="result" value="NO_SHOW" required :disabled="busy">未到场，标记爽约</label>
+        <p>请先核对现场记录。提交后仅系统管理员可更正。</p>
+        <footer><button type="button" class="outline" :disabled="busy" @click="mode='view'">返回</button>
+          <button class="primary" :disabled="busy || !result">确认核实结果</button></footer>
+      </form>
+      <form v-else-if="mode==='cancel'" @submit.prevent="submit">
         <h4>取消原因</h4>
         <textarea aria-label="取消原因" rows="3" maxlength="255" required placeholder="请填写原因，学生可见" v-model.trim="reason"></textarea>
         <template v-if="paid">
@@ -130,10 +166,15 @@ async function submit() {
           <details v-if="detail.events.length" class="record-fold">
             <summary>操作记录 · {{detail.events.length}} 条</summary>
             <div v-for="(event,i) in detail.events" :key="i" class="event" :class="{failed:event.action.endsWith('FAILED')}">
-              <span>{{actions[event.action]}}</span><small>{{event.actor || '系统'}}</small><small>{{stamp(event.occurredAt)}}</small>
+              <span>{{actions[event.action]}}<small v-if="event.reason" class="why">{{event.reason}}</small></span><small>{{event.actor || '系统'}}</small><small>{{stamp(event.occurredAt)}}</small>
             </div>
           </details>
-          <footer v-if="detail.canCancel || detail.canRetry">
+          <footer v-if="session.user?.role==='ADMIN' && detail.canManageAttendance && ['COMPLETED','NO_SHOW'].includes(order.status)">
+            <button class="outline alert" @click="reason='';mode='correct'">更正履约结果</button>
+          </footer>
+          <footer v-else-if="detail.canCancel || detail.canRetry || canCheckin || attendanceAction==='VERIFY'">
+            <button class="primary" v-if="canCheckin" :disabled="busy" @click="submit"><CheckCircle2 :size="16"/>确认到场并补签</button>
+            <button class="primary" v-if="attendanceAction==='VERIFY'" :disabled="busy" @click="result=''; mode='verify'">核实到场情况</button>
             <button class="outline alert" v-if="detail.canCancel" @click="start('cancel')"><Ban :size="16"/>人工取消</button>
             <button class="primary" v-if="detail.canRetry" @click="start('retry')"><RotateCcw :size="16"/>重试退款</button>
           </footer>
@@ -160,6 +201,7 @@ h4 { font-size:15px; margin-bottom:8px; }
 article { margin:6px 0; padding:10px 12px; background:var(--soft); border-radius:6px; }
 article div { justify-content:space-between; gap:2px 12px; }
 .event { display:grid; grid-template-columns:1fr 25% auto; gap:10px; padding:5px 0; }
+.why { display:block; padding-left:17px; overflow-wrap:anywhere; }
 .event span::before { content:''; display:inline-block; margin:0 10px 2px 0; width:7px; height:7px; border-radius:50%; background:#229077; }
 .failed span::before { background:var(--action); }
 footer { justify-content:flex-end; margin-top:6px; border-top:1px solid var(--line); padding-top:14px; position:sticky; bottom:0; background:white; }

@@ -97,11 +97,12 @@ td small { display:block; margin-top:7px; font-size:13px; line-height:1.35; }
   display:inline-flex; align-items:center; gap:7px; padding:6px 12px; font-size:13px; font-weight:600;
   line-height:1.3; border-radius:20px; color:#147454; background:#e7f7ef; white-space:nowrap;
 }
+.state .late { display:block; color:#ac3024; font-size:12px; margin-top:4px; }
 .badge::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
-.badge:is(.PENDING_PAYMENT,.PENDING,.REFUNDING) { color:#96570a; background:#fff3da; }
+.badge:is(.PENDING_PAYMENT,.PENDING,.REFUNDING,.VERIFY,.CHECKIN_LATE) { color:#96570a; background:#fff3da; }
 .badge:is(.FAILED,.NO_SHOW) { color:#ac3024; background:#ffedeb; }
-.badge:is(.CANCELLED,.EXPIRED,.CLOSED) { color:var(--muted); background:var(--soft); }
-.badge.REFUNDED { color:#275ba3; background:#ebf3ff; }
+.badge:is(.CANCELLED,.EXPIRED,.CLOSED,.ARCHIVED) { color:var(--muted); background:var(--soft); }
+.badge:is(.REFUNDED,.CHECKIN_DUE) { color:#275ba3; background:#ebf3ff; }
 .order-action { text-align:right; }
 .ledger .order-detail-link { min-height:39px; padding-inline:14px; gap:7px; font-size:14px; }
 .empty { min-height:270px; padding:36px 16px; gap:14px; }
@@ -207,4 +208,11 @@ footer button[aria-current]:hover:not(:disabled) { color:white; }
   .choice select { padding-left:9px; }
   .badge { padding-inline:8px; }
   .time,.extra,.time small { font-size:13px; }
+}
+.quick { display:flex; gap:6px; margin:0 0 14px; overflow-x:auto; }
+.quick button { flex-shrink:0; border-radius:8px; padding:9px 14px; color:var(--muted); font-size:14px; }
+.quick button[aria-pressed=true],.quick button:hover { background:var(--tint); color:var(--accent); font-weight:600; }
+@container (max-width:550px) {
+  .quick { gap:2px; justify-content:space-between; }
+  .quick button { padding:8px 6px; font-size:13px; }
 }

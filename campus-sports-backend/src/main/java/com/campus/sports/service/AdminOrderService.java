@@ -20,7 +20,8 @@ import static org.springframework.http.HttpStatus.*;
 @Transactional(readOnly = true)
 public class AdminOrderService {
     private static final Map<String, Set<String>> STATES = Map.of(
-            "orders", Set.of("PENDING_PAYMENT", "CONFIRMED", "CANCELLED", "EXPIRED", "COMPLETED", "NO_SHOW"),
+            "orders", Set.of("PENDING_PAYMENT", "CONFIRMED", "CANCELLED", "EXPIRED", "COMPLETED", "NO_SHOW", "ARCHIVED",
+                    "CHECKIN_DUE", "CHECKIN_LATE", "CHECKED_IN", "IN_USE", "VERIFY"),
             "payments", Set.of("PENDING", "SUCCESS", "FAILED", "CLOSED", "REFUNDING", "REFUNDED"),
             "refunds", Set.of("PENDING", "FAILED", "SUCCESS"));
     private final AdminOrderMapper data;
@@ -69,17 +70,18 @@ public class AdminOrderService {
     }
 
     public AdminOrder.Detail detail(MemberVO actor, String no) {
-        boolean finance = roles.require(actor, "ORDER_VIEW").contains("FINANCE_VIEW");
+        var permissions = roles.require(actor, "ORDER_VIEW");
+        boolean finance = permissions.contains("FINANCE_VIEW");
         var time = now();
         var query = new Query(manager(actor), finance, "orders", "", "", null, null, null, time, 0, 1, no);
         // 先在同一只读事务内匹配负责场地，未授权订单与不存在的订单返回相同结果。
         var order = data.list(query).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "未找到预约订单"));
         boolean admin = actor.admin() && finance;
-        boolean cancel = admin && time.isBefore(order.startTime()) && ("CONFIRMED".equals(order.status())
+        boolean cancel = admin && order.checkinTime() == null && time.isBefore(order.startTime()) && ("CONFIRMED".equals(order.status())
                 || ("PENDING_PAYMENT".equals(order.status()) && time.isBefore(order.expireTime())));
         boolean retry = admin && ("FAILED".equals(order.refundStatus()) || "PENDING".equals(order.refundStatus()));
         return new AdminOrder.Detail(order, finance ? data.attempts(no) : null, data.events(no, finance),
-                cancel, retry, admin && demo);
+                cancel, retry, admin && demo, permissions.contains("ORDER_CHECKIN"));
     }
 }
