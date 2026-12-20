@@ -1,0 +1,144 @@
+// 仅在独立回归实例运行。需要 Playwright Core 和 Chromium。
+import assert from 'node:assert/strict'
+import { isolated } from './isolated.mjs'
+import { createRequire } from 'node:module'
+isolated(8191,'sports-review')
+const {chromium}=createRequire(import.meta.url)('playwright-core')
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+try {
+  const context=await browser.newContext()
+  const page=await context.newPage()
+  page.setDefaultTimeout(12000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  const home=process.env.SPORTS_URL+'/#/'
+  await page.goto(home)
+  await page.locator('.account .primary').click()
+  await page.getByRole('button',{name:'学生',exact:true}).click()
+  await page.locator('.auth-form form button').click()
+  await page.locator('.account .user').waitFor()
+  for(const lose of [false,true]) {
+    await page.goto(home)
+    await page.locator('.venues article').filter({hasText:'南区篮球场'}).locator('.primary').click()
+    await page.locator('.days button').nth(lose?2:1).click()
+    await page.locator('.slots button:enabled').first().click()
+    let release, committed
+    const wait=new Promise(resolve=>{release=resolve})
+    const response=new Promise(resolve=>{committed=resolve})
+    let submissions=0
+    await page.route('**/api/reservations',async route=>{
+      submissions++
+      const result=await route.fetch()
+      committed([result.status(),await result.json()])
+      await wait
+      if(lose) await route.abort()
+      else await route.fulfill({response:result})
+    })
+    await page.locator('.booking .confirm .primary').click()
+    const [status,{reservationNo}]=await response
+    assert.equal(status,201)
+    assert.equal(await page.locator('.booking .days button:enabled,.booking .durations button:enabled,.booking .slots button:enabled').count(),0)
+    await page.keyboard.press('Escape')
+    assert.ok(await page.locator('.booking').isVisible())
+    release()
+    if(lose) {
+      await page.getByText('查看我的预约',{exact:true}).click()
+    } else {
+      await page.waitForURL('**/#/orders?no='+reservationNo)
+      await page.locator('.record-fold').filter({hasText:reservationNo}).waitFor({state:'attached'})
+      await page.locator('.el-dialog__headerbtn:visible').first().click()
+    }
+    const row=page.locator('#order-'+reservationNo)
+    await row.waitFor()
+    assert.equal(submissions,1)
+    await row.getByText('取消预约',{exact:true}).click()
+    await page.getByText('确认取消',{exact:true}).click()
+    await row.getByText('已取消',{exact:true}).waitFor()
+    await page.unroute('**/api/reservations')
+  }
+  await page.goto(home)
+  await page.locator('.venues article').filter({hasText:'综合馆羽毛球场'}).locator('.primary').click()
+  await page.locator('.days button').nth(2).click()
+  await page.locator('.slots button:enabled').first().click()
+  await page.locator('.booking .confirm .primary').click()
+  await page.waitForURL('**/#/orders?no=*')
+  const no=page.url().split('no=')[1]
+  await page.locator('.el-dialog__headerbtn:visible').first().click()
+  const row=page.locator('#order-'+no)
+  await row.getByText('取消预约',{exact:true}).click()
+  await page.getByText('确认取消',{exact:true}).waitFor()
+  const peer=await context.newPage()
+  peer.setDefaultTimeout(12000)
+  await peer.goto(home+'orders')
+  await peer.locator('#order-'+no).getByText('去支付').click()
+  await peer.getByText('模拟支付成功',{exact:true}).click()
+  await peer.locator('#order-'+no).getByText('已支付',{exact:true}).waitFor()
+  await page.bringToFront()
+  await page.getByText('确认取消',{exact:true}).click()
+  await page.getByText(/预约状态已变化/).waitFor()
+  await row.getByText('已支付',{exact:true}).waitFor()
+  await row.getByText('取消预约',{exact:true}).click()
+  await page.getByText(/本次将全额模拟退款/).waitFor()
+  await page.getByText('确认取消',{exact:true}).click()
+  await row.getByText('已全额退款',{exact:true}).waitFor()
+  console.log('PASS 双标签页支付后旧取消被拦截，再次确认全额退款')
+
+  await page.goto(home+'notices')
+  await page.locator('.notice').filter({hasText:'审核通过'}).first().click()
+  await page.locator('.activity-info').waitFor()
+  assert.equal(await page.locator('.record-fields').count(),0)
+  await page.locator('.el-dialog__headerbtn:visible').first().click()
+  console.log('PASS 活动消息打开活动详情')
+
+  // 固定服务端时刻，验证开场前、签到边界和结束时的标签与分组。
+  const stamp=minutes=>new Date(Date.UTC(2030,0,1,12,minutes)).toISOString().slice(0,19)
+  const sample=(reservationNo,start,signed=false)=>({
+    reservationNo,name:reservationNo,start:stamp(start),endTime:stamp(start+60),checkinDeadline:stamp(start+15),
+    checkinTime:signed?stamp(-1):undefined,status:'CONFIRMED',amount:0,location:'北区',image:'tennis'
+  })
+  await page.route('**/api/reservations/mine',route=>route.fulfill({json:{
+    now:stamp(0),items:[sample('future',16),sample('due',15),sample('early',10,true),
+      sample('active',0,true),sample('late',-15),sample('ended',-60)]
+  }}))
+  await page.goto(home+'orders')
+  await page.setViewportSize({width:390,height:844})
+  for (const [tab,expected] of [
+    ['即将到场',{future:'已预约',due:'待签到',early:'已签到'}],
+    ['进行中',{active:'已签到',late:'待补签'}],
+    ['历史订单',{ended:'场馆核实中'}]
+  ]) {
+    await page.getByRole('button',{name:tab,exact:true}).click()
+    await page.locator('#order-'+Object.keys(expected)[0]).waitFor()
+    assert.equal(await page.locator('.booking-row').count(),Object.keys(expected).length)
+    for(const [key,label] of Object.entries(expected)) assert.equal(await page.locator('#order-'+key+' .tag').innerText(),label)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth))
+  }
+  await page.unroute('**/api/reservations/mine')
+  await page.setViewportSize({width:1360,height:850})
+  console.log('PASS 手机视口订单分组与签到标签边界')
+  await page.goto(home+'admin/venues')
+  await page.getByRole('button',{name:'系统管理员',exact:true}).click()
+  await page.locator('.admin-login form button').click()
+  await page.locator('.venue-admin').waitFor()
+  await peer.goto(home+'admin/venues')
+  const dates=locator=>locator.evaluateAll(inputs=>inputs.map(i=>i.value))
+  const year=2100+Math.floor(Math.random()*7000)
+  for (const [tab,date] of [[page,year+'-01-02'],[peer,year+'-01-03']]) {
+    await tab.locator('.court').filter({hasText:'体育馆乒乓球室'}).getByText('开放日历').click()
+    await tab.getByText('添加日期',{exact:true}).click()
+    await tab.getByLabel('特殊日期',{exact:true}).last().fill(date)
+  }
+  await page.getByRole('button',{name:'保存',exact:true}).click()
+  await page.getByText('已保存开放日历').waitFor()
+  await peer.getByRole('button',{name:'保存',exact:true}).click()
+  await peer.locator('.current-config').waitFor()
+  const saved=await dates(peer.locator('.current-config input[type=date]'))
+  const draft=await dates(peer.locator('form > .calendar input[type=date]'))
+  assert.ok(saved.includes(year+'-01-02') && !saved.includes(year+'-01-03'))
+  assert.ok(draft.includes(year+'-01-03') && !draft.includes(year+'-01-02'))
+  await peer.getByText('放弃草稿，载入最新值').click()
+  assert.deepEqual(await dates(peer.locator('form > .calendar input[type=date]')),saved)
+  console.log('PASS 两页编辑日历，旧版本保留草稿并显示最新值')
+  assert.deepEqual(errors,[])
+  console.log('PASS 慢响应、锁定选择、正确回执、丢失响应后查单，无重复提交')
+} finally { await browser.close() }
