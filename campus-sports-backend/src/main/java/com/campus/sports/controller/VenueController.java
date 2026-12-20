@@ -43,4 +43,16 @@ public class VenueController {
     void opening(Principal principal, @PathVariable long id, @RequestBody VenueOpeningRequest input) {
         venues.changeOpening(accounts.current(principal), id, input.open());
     }
+
+    @GetMapping("/venues/{id}/reviews")
+    VenueService.Reviews reviews(@PathVariable long id, @RequestParam(defaultValue="0") int rating,
+                                 @RequestParam(defaultValue="1") int page) {
+        return venues.reviews(null, id, rating, page);
+    }
+
+    @GetMapping("/admin/venues/{id}/reviews")
+    VenueService.Reviews managedReviews(Principal principal, @PathVariable long id,
+                                       @RequestParam(defaultValue="0") int rating, @RequestParam(defaultValue="1") int page) {
+        return venues.reviews(accounts.current(principal), id, rating, page);
+    }
 }

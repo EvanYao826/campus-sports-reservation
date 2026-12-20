@@ -72,6 +72,8 @@ public class ReservationService {
         order.startTime = slot.start();
         order.endTime = slot.end();
         order.amount = slot.amount();
+        int revision = schedule.venue().checkinRevision();
+        order.checkinRevision = revision == 0 ? null : revision;
         order.cancelMinutes = schedule.venue().cancelMinutes();
         order.priceSnapshot = slot.rates().toString();
         order.status = order.amount.signum() > 0 ? PENDING_PAYMENT : CONFIRMED;

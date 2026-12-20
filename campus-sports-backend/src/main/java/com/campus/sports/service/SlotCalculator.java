@@ -50,6 +50,7 @@ record SlotCalculator(long user, LocalDateTime now, List<TimeBlock> blocks, List
 
     private String unavailable(VenueVO venue, LocalDateTime start, LocalDateTime end) {
         if (!"OPEN".equals(venue.status())) return "暂停预约";
+        if (venue.checkinRadius() == null) return "场地尚未配置签到范围";
         if (!start.isAfter(now)) return "已过时";
         var left = start;
         var right = end;

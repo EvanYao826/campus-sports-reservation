@@ -40,4 +40,17 @@ public interface VenueMapper {
                 AND (end_date IS NULL OR end_date >= #{day})
             """)
     List<PriceRule> prices(@Param("venue") long venue, @Param("day") LocalDate day);
+
+    @Select("SELECT checkin_radius IS NOT NULL FROM venue WHERE id=#{id}")
+    boolean hasArea(long id);
+
+    @Select("""
+            SELECT DISTINCT vm.venue_id FROM venue_manager vm
+            JOIN sys_user u ON u.id=vm.user_id AND u.status='ACTIVE'
+            JOIN sys_user_role ur ON ur.user_id=u.id
+            JOIN sys_role r ON r.id=ur.role_id AND r.role_code='VENUE_MANAGER'
+            JOIN sys_role_permission rp ON rp.role_id=r.id
+            JOIN sys_permission p ON p.id=rp.permission_id AND p.permission_code='ORDER_CHECKIN'
+            """)
+    java.util.Set<Long> staffed();
 }

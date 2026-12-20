@@ -3,7 +3,7 @@
 <mapper namespace="com.campus.sports.mapper.VenueMapper">
     <select id="list" resultType="com.campus.sports.vo.VenueVO">
         SELECT v.id, v.venue_name AS name, v.location, c.category_name AS sport, COALESCE(v.image,c.image) AS image, v.indoor,
-               v.description, v.status, IF(x.venue_id IS NULL,s.start_time,x.start_time) AS opens,
+               v.description, v.status, v.checkin_radius, v.checkin_revision, IF(x.venue_id IS NULL,s.start_time,x.start_time) AS opens,
                IF(x.venue_id IS NULL,s.end_time,x.end_time) AS closes,
                v.advance_days,v.min_minutes,v.max_minutes,v.payment_minutes,v.cancel_minutes,
                CASE WHEN v.pricing_type = 'FREE' THEN 0 ELSE

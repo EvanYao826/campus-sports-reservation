@@ -18,7 +18,7 @@ class SlotCalculatorTest {
     private static final LocalTime CLOSE = OPEN.plusHours(2);
     private static final PriceRule PRICE = new PriceRule(OPEN, CLOSE, new BigDecimal("15.01"));
     private static final VenueVO VENUE = new VenueVO(1, "一号场", "东区", "网球", "tennis", false,
-            "", "OPEN", OPEN, CLOSE, PRICE.unitPrice(), 7, 60, 120, 10, 120);
+            "", "OPEN", OPEN, CLOSE, PRICE.unitPrice(), 7, 60, 120, 10, 120, 100, 1);
 
     private List<SlotVO> slots(List<TimeBlock> blocks, PriceRule... prices) {
         return new SlotCalculator(7, DAY.atStartOfDay(), blocks, List.of(prices)).slots(VENUE, DAY, 60);
