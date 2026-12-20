@@ -34,7 +34,16 @@ try {
     VALUES ('${id()}',@r,20,'FAILED',NULL),('${payment}',@r,20,'REFUNDED',@start);
     INSERT INTO refund_order(refund_no,payment_id,amount,reason,status,refunded_at)
     SELECT '${refund}',id,20,'测试','SUCCESS','${date} 00:00:00' FROM payment_order WHERE payment_no='${payment}';
+    UPDATE payment_order SET created_at=DATE_SUB(@start,INTERVAL 1 DAY) WHERE payment_no='${payment}';
+    UPDATE refund_order SET created_at=@start WHERE refund_no='${refund}';
     COMMIT;`)
+  const details=(view,status,keyword,from=date,to=date)=>admin('admin/orders?'+new URLSearchParams({view,status,keyword,from,to}))
+  const yesterday=new Date(Date.parse(date)-86400000).toISOString().slice(0,10)
+  assert.equal((await details('refunds','RETURNED',refund)).total,1)
+  assert.equal((await details('refunds','SUCCESS',refund)).total,0)
+  assert.equal((await details('payments','RECEIVED',payment,yesterday,yesterday)).total,1)
+  assert.equal((await details('payments','RECEIVED',payment)).total,0)
+  assert.equal((await details('orders','VALID','工作台',yesterday,yesterday)).total,2)
   const now=await report(admin,1), current=await report(admin,7), m=await report(manager,7)
   assert.equal(total(now),total(today))
   assert.equal(total(current),total(week)+2)

@@ -27,6 +27,7 @@ export interface Overview {
   students: number | null
   staff: number | null
   pendingVerification: number | null
+  overdueRefunds: number | null
   failedRefunds: number | null
   pendingActivities: number | null
 }

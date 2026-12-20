@@ -16,6 +16,8 @@ import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class RefundService {
+    public static final int ALERT_MINUTES = 15;
+
     private final RefundMapper refunds;
     private final PaymentMapper payments;
     private final ReservationMapper reservations;

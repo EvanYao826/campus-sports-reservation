@@ -104,7 +104,24 @@ try {
   await get(manager,paid,403)
   await list(manager,{},403)
 } finally { await set(original) }
+const overview=()=>admin('admin/overview?days=1')
+const overdue=()=>list(admin,{view:'refunds',status:'OVERDUE'})
+assert.equal((await manager('admin/overview?days=1')).overdueRefunds,null)
+assert.ok((await overview()).failedRefunds>=1)
+const baseline=(await overview()).overdueRefunds
+assert.match(failed.refundNo,/^[0-9a-f]{32}$/)
+const pendingSince=age=>execFileSync('docker',['compose','-p',testProject,'exec','-T','db','sh','-c',
+  'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u sports sports'],{input:
+    "UPDATE refund_order SET status='PENDING',created_at=NOW()-INTERVAL "+age+" MINUTE WHERE refund_no='"+failed.refundNo+"';"})
+pendingSince(1)
+assert.equal((await overdue()).total,0)
+assert.equal((await overview()).overdueRefunds,baseline)
+pendingSince(1440)
+assert.equal((await overdue()).total,1)
+assert.equal((await overview()).overdueRefunds,baseline+1)
 await Promise.all([retry(admin),retry(admin)])
+assert.equal((await overdue()).total,0)
+assert.equal((await overview()).overdueRefunds,baseline)
 const done=await mine(paid)
 assert.equal(done.refundNo,failed.refundNo)
 assert.equal(done.paymentStatus,'REFUNDED')

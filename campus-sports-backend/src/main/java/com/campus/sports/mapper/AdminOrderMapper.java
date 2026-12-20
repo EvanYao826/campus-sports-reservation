@@ -10,7 +10,8 @@ import org.apache.ibatis.annotations.*;
 @Mapper
 public interface AdminOrderMapper {
     record Query(Long manager, boolean finance, String view, String keyword, String status, Long venueId,
-                 LocalDate from, LocalDate until, LocalDateTime now, long offset, int size, String no) {}
+                 LocalDate from, LocalDate until, LocalDateTime now, LocalDateTime refundCutoff,
+                 long offset, int size, String no) {}
 
     long count(Query query);
     List<AdminOrder> list(Query query);

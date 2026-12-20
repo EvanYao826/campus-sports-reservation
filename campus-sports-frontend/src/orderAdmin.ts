@@ -30,11 +30,11 @@ export const orderLabels:Record<string,string> = {
   ...statusLabel, CHECKIN_DUE:'待签到', CHECKIN_LATE:'待补签', IN_USE:'正在使用', CHECKED_IN:'已签到', VERIFY:'漏签待核实'
 }
 export const views = {
-  orders:{title:'预约订单', number:'预约号', date:'使用日期', labels:orderLabels,
+  orders:{title:'预约订单', number:'预约号', date:'使用日期', labels:{...orderLabels,VALID:'有效预约（含各阶段）'} as Record<string,string>,
     state:'预约状态', time:'使用时段', extra:'下单时间', amount:'订单金额', empty:'暂无预约订单'},
-  payments:{title:'支付记录', number:'支付单号', date:'支付单创建日期', labels:payments,
+  payments:{title:'支付记录', number:'支付单号', date:'支付单创建日期', labels:{...payments,RECEIVED:'按收款日统计'} as Record<string,string>,
     state:'支付状态', time:'支付单时间', extra:'收款时间', amount:'支付金额', empty:'暂无支付记录'},
-  refunds:{title:'退款记录', number:'退款单号', date:'退款登记日期', labels:refunds,
+  refunds:{title:'退款记录', number:'退款单号', date:'退款登记日期', labels:{...refunds,OVERDUE:'待处理满 15 分钟或时间未知',RETURNED:'按到账日统计'} as Record<string,string>,
     state:'退款状态', time:'退款登记', extra:'到账时间', amount:'退款金额', empty:'暂无退款记录'}
 }
 export const stamp = (time?:string) => time ? time.replace('T',' ').slice(0,19) : '未记录'

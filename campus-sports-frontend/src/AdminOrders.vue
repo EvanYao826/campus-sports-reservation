@@ -157,6 +157,12 @@ onMounted(()=>{
     else if (route.query.scope==='pending') filters.value.status='PENDING_PAYMENT'
     if (typeof route.query.no==='string' && /^[0-9a-f]{32}$/.test(route.query.no)) selected.value=route.query.no
   }
+  if (route.query.scope==='report' && typeof route.query.from==='string' && typeof route.query.to==='string') {
+    filters.value.from=route.query.from
+    filters.value.to=route.query.to
+    filters.value.status={orders:'VALID',payments:'RECEIVED',refunds:'RETURNED'}[view]
+  }
+  if (view==='refunds' && route.query.scope==='overdue') filters.value.status='OVERDUE'
   if (view==='refunds' && route.query.scope==='failed') filters.value.status='FAILED'
   shortcut.value=dashboardScope.value==='today'?'today':filters.value.status
   applied.value={...filters.value}
@@ -211,7 +217,7 @@ onMounted(()=>{
         </span>
       </label>
       <div class="field dates">
-        <span>{{config.date}}</span>
+        <span>{{filters.status==='RECEIVED'?'实际收款日期':filters.status==='RETURNED'?'实际到账日期':config.date}}</span>
         <div class="control range">
           <label v-for="key in (['from','to'] as const)" :key="key">
             <ArrowRight v-if="key==='to'" :size="16"/>
@@ -230,7 +236,11 @@ onMounted(()=>{
     </form>
 
     <div v-if="dashboardScope" class="scope-note">
-      <span>{{dashboardScope==='today'?'今日预约总量':dashboardScope==='due'?'当前待签到':dashboardScope==='using'?'正在使用':dashboardScope==='verify'?'漏签待核实':dashboardScope==='failed'?'退款失败':'待支付订单'}}</span>
+      <template v-if="dashboardScope==='report'">
+        <span>{{config.labels[applied.status]}} · {{applied.from}} 至 {{applied.to}}</span>
+        <RouterLink v-if="view!=='orders'" :to="{path:view==='payments'?'/admin/refunds':'/admin/payments', query:route.query}">{{view==='payments'?'查看同期退款':'查看同期收款'}}</RouterLink>
+      </template>
+      <span v-else>{{dashboardScope==='overdue'?'退款待处理满 15 分钟或登记时间未知':dashboardScope==='today'?'今日预约总量':dashboardScope==='due'?'当前待签到':dashboardScope==='using'?'正在使用':dashboardScope==='verify'?'漏签待核实':dashboardScope==='failed'?'退款失败':'待支付订单'}}</span>
       <button @click="reset">查看全部</button>
     </div>
     <div ref="sheet" class="sheet" :aria-busy="busy">

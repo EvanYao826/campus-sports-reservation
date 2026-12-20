@@ -20,10 +20,10 @@ import static org.springframework.http.HttpStatus.*;
 @Transactional(readOnly = true)
 public class AdminOrderService {
     private static final Map<String, Set<String>> STATES = Map.of(
-            "orders", Set.of("PENDING_PAYMENT", "CONFIRMED", "CANCELLED", "EXPIRED", "COMPLETED", "NO_SHOW", "ARCHIVED",
+            "orders", Set.of("VALID", "PENDING_PAYMENT", "CONFIRMED", "CANCELLED", "EXPIRED", "COMPLETED", "NO_SHOW", "ARCHIVED",
                     "CHECKIN_DUE", "CHECKIN_LATE", "CHECKED_IN", "IN_USE", "VERIFY"),
-            "payments", Set.of("PENDING", "SUCCESS", "FAILED", "CLOSED", "REFUNDING", "REFUNDED"),
-            "refunds", Set.of("PENDING", "FAILED", "SUCCESS"));
+            "payments", Set.of("RECEIVED", "PENDING", "SUCCESS", "FAILED", "CLOSED", "REFUNDING", "REFUNDED"),
+            "refunds", Set.of("OVERDUE", "RETURNED", "PENDING", "FAILED", "SUCCESS"));
     private final AdminOrderMapper data;
     private final RoleService roles;
     private final VenueSettingsMapper venues;
@@ -62,9 +62,10 @@ public class AdminOrderService {
                 throw new ResponseStatusException(FORBIDDEN, "场地不在管理范围内");
             }
         }
+        var time = now();
         var query = new Query(manager(actor), finance, view, keyword.strip(), status, venueId, from,
                 to == null || to.equals(LocalDate.of(9999, 12, 31)) ? null : to.plusDays(1),
-                now(), (page - 1L) * size, size, null);
+                time, time.minusMinutes(RefundService.ALERT_MINUTES), (page - 1L) * size, size, null);
         long total = data.count(query);
         return new PageVO<>(query.offset() >= total ? List.of() : data.list(query), total, page, size);
     }
@@ -73,7 +74,7 @@ public class AdminOrderService {
         var permissions = roles.require(actor, "ORDER_VIEW");
         boolean finance = permissions.contains("FINANCE_VIEW");
         var time = now();
-        var query = new Query(manager(actor), finance, "orders", "", "", null, null, null, time, 0, 1, no);
+        var query = new Query(manager(actor), finance, "orders", "", "", null, null, null, time, null, 0, 1, no);
         // 先在同一只读事务内匹配负责场地，未授权订单与不存在的订单返回相同结果。
         var order = data.list(query).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "未找到预约订单"));

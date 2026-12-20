@@ -37,4 +37,7 @@ public interface DashboardMapper {
 
     @Select("SELECT COUNT(*) FROM refund_order WHERE status='FAILED'")
     long failedRefunds();
+
+    @Select("SELECT COUNT(*) FROM refund_order WHERE status='PENDING' AND (created_at IS NULL OR created_at<=#{cutoff})")
+    long overdueRefunds(LocalDateTime cutoff);
 }

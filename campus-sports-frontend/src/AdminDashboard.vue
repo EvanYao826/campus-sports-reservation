@@ -17,16 +17,17 @@ const periods=[{days:1,name:'今日'},{days:7,name:'近7天'},{days:30,name:'近
 const money=(n:number)=>n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})
 const cards=computed(()=>{
   const d=props.overview, r=report.value, stats=charts.value
+  const period='?scope=report&from='+r?.fromDate+'&to='+r?.toDate
   const items=[]
   if(stats) {
     const diff=stats.total-stats.past
     const comparison=stats.days===1?'较昨日':'较前 '+stats.days+' 天'
-    items.push({name:'有效预约',value:stats.total,unit:'单',icon:CalendarCheck2,color:'orange',path:'/admin/orders',
+    items.push({name:'有效预约',value:stats.total,unit:'单',icon:CalendarCheck2,color:'orange',path:'/admin/orders'+period,
       hint:comparison+(diff===0?' 持平':(diff>0?' 增加 ':' 减少 ')+Math.abs(diff)+' 单')})
   }
   if(d.venueCount!==null) items.push({name:'开放场地',value:d.openVenues,unit:'块',icon:Building2,color:'teal',path:'/admin/venues',
     hint:'共 '+d.venueCount+' 块 · 暂停 '+(d.venueCount-d.openVenues!)+' 块'})
-  if(r?.finance) items.push({name:'净收款',value:'¥'+money(r.finance.net),unit:'',icon:Wallet,color:'blue',path:'/admin/payments',
+  if(r?.finance) items.push({name:'净收款',value:'¥'+money(r.finance.net),unit:'',icon:Wallet,color:'blue',path:'/admin/payments'+period,
     hint:'收款 ¥'+money(r.finance.receipts)+' · 退款 ¥'+money(r.finance.refunds)})
   if(d.students!==null) items.push({name:'已启用学生',value:d.students,unit:'人',icon:GraduationCap,color:'purple',path:'/admin/students',
     hint:'本期新增 '+r?.newStudents+' 人'})
@@ -39,6 +40,7 @@ const reminders=computed(()=>{
   return [
     {name:'待审核活动',value:d.pendingActivities,path:'/admin/activities',icon:ClipboardCheck,color:'orange'},
     {name:'漏签待核实',value:d.pendingVerification,path:'/admin/orders?scope=verify',icon:CalendarCheck2,color:'orange'},
+    {name:'退款待处理 ≥ 15 分钟',value:d.overdueRefunds,path:'/admin/refunds?scope=overdue',icon:Clock3,color:'amber'},
     {name:'退款失败',value:d.failedRefunds,path:'/admin/refunds?scope=failed',icon:Wallet,color:'amber'},
     {name:'待支付订单',value:d.pendingPayments,path:'/admin/orders?scope=pending',icon:Clock3,color:'amber'},
     {name:'今日预约总量',value:d.todayTotal,path:'/admin/orders?scope=today',icon:CalendarDays,color:'teal'},

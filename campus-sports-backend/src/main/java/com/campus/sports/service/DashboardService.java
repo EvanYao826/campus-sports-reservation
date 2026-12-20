@@ -39,6 +39,7 @@ public class DashboardService {
         boolean venues = permissions.contains("VENUE_VIEW");
         boolean orders = permissions.contains("ORDER_VIEW");
         var time = now();
+        boolean refundTasks = days != null && actor.admin() && orders && permissions.contains("FINANCE_VIEW");
         var attendance = orders && days != null ? reports.attendance(manager, time) : null;
         return new DashboardVO(permissions,
                 venues ? data.venues(manager, false) : null,
@@ -53,7 +54,8 @@ public class DashboardService {
                 actor.admin() ? users.count("staff", "", "ACTIVE") : null,
                 actor.admin() ? data.pendingActivities() : null,
                 days != null && orders && permissions.contains("ORDER_CHECKIN") ? data.pendingVerification(manager, time) : null,
-                days != null && actor.admin() && permissions.contains("FINANCE_VIEW") ? data.failedRefunds() : null,
+                refundTasks ? data.failedRefunds() : null,
+                refundTasks ? data.overdueRefunds(time.minusMinutes(RefundService.ALERT_MINUTES)) : null,
                 time, days == null || !orders ? null : report(manager, time, days, venues, permissions.contains("FINANCE_VIEW")));
     }
 

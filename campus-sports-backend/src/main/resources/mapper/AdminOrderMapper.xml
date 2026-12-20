@@ -12,6 +12,8 @@
     </sql>
     <sql id="dateColumn">
         <choose>
+            <when test="status == 'RECEIVED'">p.paid_at</when>
+            <when test="status == 'RETURNED'">f.refunded_at</when>
             <when test="view == 'payments'">COALESCE(p.created_at, p.paid_at)</when>
             <when test="view == 'refunds'">COALESCE(f.created_at, f.refunded_at)</when>
             <otherwise>r.start_time</otherwise>
@@ -44,6 +46,12 @@
             </if>
             <if test="status != ''">
                 <choose>
+                    <when test="status == 'VALID'">AND r.status IN ('CONFIRMED','COMPLETED','NO_SHOW','ARCHIVED')</when>
+                    <when test="status == 'RECEIVED'">AND p.paid_at IS NOT NULL</when>
+                    <when test="status == 'RETURNED'">AND f.status='SUCCESS' AND f.refunded_at IS NOT NULL</when>
+                    <when test="status == 'OVERDUE'">
+                        AND f.status='PENDING' AND (f.created_at IS NULL OR f.created_at &lt;= #{refundCutoff})
+                    </when>
                     <when test="view == 'payments'">AND p.status=#{status}</when>
                     <when test="view == 'refunds'">AND f.status=#{status}</when>
                     <when test="status == 'CONFIRMED'">
