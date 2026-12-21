@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { Building2, CalendarDays, Wallet, ReceiptText, ShieldCheck, ClipboardCheck, LayoutDashboard,
-  GraduationCap, Contact, KeyRound, Wrench } from 'lucide-vue-next'
+  GraduationCap, Contact, KeyRound, Wrench, Megaphone } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import AdminVenues from './AdminVenues.vue'
 import ActivityReview from './ActivityReview.vue'
@@ -10,6 +10,7 @@ import AdminRoles from './AdminRoles.vue'
 import type { Overview, Permission } from './admin'
 import { api, fail, useSession, type Venue } from './api'
 
+const AdminAnnouncements = defineAsyncComponent(() => import('./AdminAnnouncements.vue'))
 const AdminMaintenance = defineAsyncComponent(() => import('./AdminMaintenance.vue'))
 const AdminOrders = defineAsyncComponent(() => import('./AdminOrders.vue'))
 const AdminDashboard = defineAsyncComponent(() => import('./AdminDashboard.vue'))
@@ -26,6 +27,7 @@ const menu = computed(() => [
   {path:'/admin/payments', name:'支付记录', icon:Wallet, visible:can('ORDER_VIEW') && can('FINANCE_VIEW')},
   {path:'/admin/refunds', name:'退款记录', icon:ReceiptText, visible:can('ORDER_VIEW') && can('FINANCE_VIEW')},
   {path:'/admin/activities', name:'活动审核', icon:ClipboardCheck, visible:can('ACTIVITY_REVIEW'), count:overview.value?.pendingActivities},
+  {path:'/admin/announcements', name:'公告管理', icon:Megaphone, visible:session.user?.role==='ADMIN'},
   {path:'/admin/students', name:'学生管理', icon:GraduationCap, visible:can('USER_MANAGE')},
   {path:'/admin/staff', name:'管理人员', icon:Contact, visible:can('USER_MANAGE')},
   {path:'/admin/roles', name:'角色权限', icon:KeyRound, visible:can('ROLE_MANAGE')}
@@ -93,6 +95,7 @@ watch(() => route.path, () => {
               :key="route.path" :staff="route.path==='/admin/staff'" @changed="load"/>
   <AdminRoles v-else-if="route.path==='/admin/roles'"/>
   <ActivityReview v-else-if="route.path==='/admin/activities'" @pending-count="overview.pendingActivities=$event"/>
+  <AdminAnnouncements v-else-if="route.path==='/admin/announcements'"/>
   <AdminVenues v-else-if="route.path==='/admin/venues'" :venues="venues" :permissions="overview.permissions" :busy="busy" @refresh="load"/>
   <AdminMaintenance v-else-if="route.path==='/admin/maintenance'" @changed="load"/>
   <AdminOrders v-else :key="route.fullPath" :overview="overview" @refresh="load"/>
@@ -111,7 +114,7 @@ watch(() => route.path, () => {
 }
 @media (max-width: 740px) {
   .sidebar nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .sidebar.expanded nav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap:4px; }
+  .sidebar.expanded nav { gap:4px; }
   .sidebar nav button { justify-content: center; padding-inline: 3px; }
 }
 @media (max-width: 600px) {

@@ -7,7 +7,7 @@ isolated(8191,'sports-review')
 const http=await fetch(process.env.SPORTS_URL+'/api/auth/session')
 const session=await http.json()
 assert.ok(session.demoPayment && session.demoCodes && session.demoCheckin,'仅允许在演示环境执行')
-for(const suite of ['sessions','signup','demo','expiry','activities','admin','dashboard','maintenance','orders','venues','attendance','relocation']) {
+for(const suite of ['sessions','signup','demo','expiry','activities','admin','dashboard','announcements','maintenance','orders','venues','attendance','relocation']) {
   console.log(suite)
   execFileSync(process.execPath,['tests/'+suite+'.mjs'],{stdio:'inherit'})
 }

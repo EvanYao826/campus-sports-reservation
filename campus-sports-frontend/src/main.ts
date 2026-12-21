@@ -34,12 +34,14 @@ const router = createRouter({
     { path: '/admin/students', component: Admin, meta: {staff: true, admin: true} },
     { path: '/admin/staff', component: Admin, meta: {staff: true, admin: true} },
     { path: '/admin/roles', component: Admin, meta: {staff: true, admin: true} },
+    { path: '/admin/announcements', component: Admin, meta: {staff: true, admin: true} },
     { path: '/admin/activities', component: Admin, meta: {staff: true, admin: true} },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ],
   scrollBehavior: () => ({ top: 0 })
 })
 router.beforeEach(async (to, from) => {
+  if (to.path === '/admin/activities' && to.query.tab === 'announcements') return '/admin/announcements'
   const session = useSession()
   const adminPortal = !!to.meta.staff
   if (adminPortal !== session.adminPortal) {
