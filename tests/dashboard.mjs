@@ -19,6 +19,7 @@ const today=await report(admin,1), week=await report(admin,7), scoped=await repo
 const total=r=>r.bookings.filter(b=>b.day>=r.fromDate).reduce((n,b)=>n+b.total,0)
 const count=(r,v)=>r.courts.find(c=>c.id===v).total
 const date=today.toDate
+const popular=async()=> (await client()('venues/popular')).map(v=>[v.id,v.total])
 assert.match(date,/^\d{4}-\d\d-\d\d$/)
 try {
   db(`
@@ -39,6 +40,15 @@ try {
     COMMIT;`)
   const details=(view,status,keyword,from=date,to=date)=>admin('admin/orders?'+new URLSearchParams({view,status,keyword,from,to}))
   const yesterday=new Date(Date.parse(date)-86400000).toISOString().slice(0,10)
+  const expected=db(`SELECT venue_id,COUNT(*) FROM reservation JOIN venue ON venue.id=venue_id
+    WHERE venue.status='OPEN' AND reservation.status IN ('CONFIRMED','COMPLETED')
+      AND reservation.created_at BETWEEN NOW()-INTERVAL 7 DAY AND NOW()
+    GROUP BY venue_id ORDER BY COUNT(*) DESC, venue_id LIMIT 3`)
+    .trim().split('\n').slice(1).map(row=>row.split('\t').map(Number))
+  assert.ok(expected.length)
+  const rank=await popular()
+  assert.deepEqual(rank,[...rank].sort((a,b)=>b[1]-a[1]||a[0]-b[0]))
+  assert.deepEqual(rank,expected)
   assert.equal((await details('refunds','RETURNED',refund)).total,1)
   assert.equal((await details('refunds','SUCCESS',refund)).total,0)
   assert.equal((await details('payments','RECEIVED',payment,yesterday,yesterday)).total,1)

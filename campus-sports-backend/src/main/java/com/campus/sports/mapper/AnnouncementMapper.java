@@ -46,4 +46,14 @@ public interface AnnouncementMapper {
 
     @Delete("DELETE FROM sys_notice WHERE id=#{id} AND revision=#{revision} AND status!='PUBLISHED'")
     int delete(long id, int revision);
+
+    record Popular(long id, long total) {}
+
+    @Select("""
+            SELECT v.id, COUNT(*) AS total FROM reservation r JOIN venue v ON v.id=r.venue_id
+            WHERE r.created_at >= DATE_SUB(#{now}, INTERVAL 7 DAY) AND r.created_at <= #{now}
+              AND r.status IN ('CONFIRMED','COMPLETED') AND v.status='OPEN'
+            GROUP BY v.id ORDER BY total DESC, v.id LIMIT 3
+            """)
+    List<Popular> popular(LocalDateTime now);
 }

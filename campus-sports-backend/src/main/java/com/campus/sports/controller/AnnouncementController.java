@@ -25,6 +25,11 @@ public class AnnouncementController {
         this.service = service;
     }
 
+    @GetMapping("/venues/popular")
+    List<AnnouncementMapper.Popular> popular() {
+        return data.popular(now());
+    }
+
     @GetMapping("/announcements")
     List<Announcement> published() {
         return data.published(now());

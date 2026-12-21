@@ -11,6 +11,15 @@ defineEmits(['rules'])
 const session=useSession(), router=useRouter()
 const venues=ref<Venue[]>([]), category=ref('全部'), query=ref(''), fee=ref('全部价格')
 const today=ref(''), day=ref(''), duration=ref(60), chosen=ref<Venue>(), selected=ref<Slot>()
+const popular=ref<{id:number;total:number}[]>([])
+const ranked=computed(()=>popular.value.flatMap(p=>{
+  const venue=venues.value.find(v=>v.id===p.id && v.status==='OPEN')
+  return venue?[{venue,total:p.total}]:[]
+}))
+async function loadPopular(){
+  try { popular.value=await api('/venues/popular') }
+  catch { popular.value=[] }
+}
 const filterDay=ref(''), filterMinutes=ref(60), onlyAvailable=ref(false)
 const maxDate=computed(()=>today.value?new Date(Date.parse(today.value)+30*86400000).toISOString().slice(0,10):'')
 const dialog=ref(false), loading=ref(false), failed=ref(false), submitting=ref(false)
@@ -49,9 +58,10 @@ function sync(){
   if (filterDay.value && filterDay.value<campusDay) filterDay.value=''
   if (dialog.value && day.value<campusDay) day.value=campusDay
   load()
+  loadPopular()
 }
 watch([filterDay,filterMinutes,()=>session.user?.id],()=>{venues.value=[];load()})
-onMounted(()=>{load();document.addEventListener('visibilitychange',sync)})
+onMounted(()=>{loadPopular();load();document.addEventListener('visibilitychange',sync)})
 const midnight=setInterval(()=>{
   if(today.value && today.value!==new Date(Date.now()+session.offset+8*3600000).toISOString().slice(0,10)) sync()
 },30000)
@@ -135,6 +145,12 @@ const reviews=ref<Venue>()
     <p>选择场地，查看开放时间与预约规则</p>
     <button @click="$emit('rules')"><BookOpen :size="16"/>查看预约须知 <ChevronRight :size="15"/></button>
   </section>
+  <div class="popular" v-if="ranked.length">
+    <strong>近 7 天热门场地</strong>
+    <button v-for="p in ranked" :key="p.venue.id" @click="choose(p.venue)">
+      {{p.venue.name}} · {{p.total}} 单 <ChevronRight :size="14"/>
+    </button>
+  </div>
   <span v-if="today" class="sr-only" aria-live="polite">共 {{filtered.length}} 个场地</span>
   <div class="toolbar">
     <div class="categories" role="group" aria-label="运动类型">

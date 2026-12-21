@@ -172,3 +172,7 @@
 @media(min-width:911px) { .toolbar { flex-wrap:wrap; } }
 .body p, .bottom { flex-wrap: wrap; }
 .body { overflow-wrap: anywhere; }
+
+.popular { display:flex; gap:8px 12px; align-items:center; flex-wrap:wrap; margin:-6px 0 22px; font-size:14px; }
+.popular button { padding:6px 10px; border-radius:7px; color:var(--accent); background:var(--tint); white-space:normal; overflow-wrap:anywhere; }
+.popular button:hover { text-decoration:underline; }

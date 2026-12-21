@@ -39,7 +39,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/profile").hasRole("PENDING")
                 .requestMatchers("/api/auth/code", "/api/auth/register").anonymous()
                 .requestMatchers("/api/auth/session", "/api/venues", "/api/venues/*/availability").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/announcements", "/api/announcements/{id}", "/api/venues/*/reviews", "/api/venue-photos/{key}", "/api/activities", "/api/activities/{id}").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/announcements", "/api/announcements/{id}", "/api/venues/popular", "/api/venues/*/reviews", "/api/venue-photos/{key}", "/api/activities", "/api/activities/{id}").permitAll()
                 .requestMatchers("/api/**").hasRole("STUDENT")
                 .anyRequest().permitAll());
         return configure(http, accounts, config.getAuthenticationManager(), SessionPortal.STUDENT);
