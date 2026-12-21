@@ -18,7 +18,7 @@
 
 ### 11.2 首页联调（1 人日）
 
-复用 `W/Activities.vue`、`W/ActivityReview.vue` 和 `W/Venues.vue` 接入公告阅读、发布、撤下和空状态，保留现有导航与布局。
+在 `W/Activities.vue` 和 `W/Venues.vue` 接入公告阅读和空状态。后台侧栏单独提供 `W/AdminAnnouncements.vue`，由系统管理员发布和撤下公告。
 
 **完成标志**　从首页携带类型进入列表，并能重查场地可用性。
 

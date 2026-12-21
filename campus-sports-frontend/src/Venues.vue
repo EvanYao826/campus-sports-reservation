@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { ElDialog, ElMessage } from 'element-plus'
 import { Search, MapPin, Clock3, BookOpen, ChevronRight, LayoutGrid, ChevronDown, CalendarDays, Check, SlidersHorizontal, House, Sun } from 'lucide-vue-next'
 import { ApiError, api, useSession, fail, hour, yuan, localTime, type Venue, type Slot, venueImage } from './api'
+import Announcements from './Announcements.vue'
 import Activities from './Activities.vue'
 defineEmits(['rules'])
 const session=useSession(), router=useRouter()
@@ -183,6 +184,7 @@ const reviews=ref<Venue>()
     <button v-else-if="today" @click="query='';category='全部';fee='全部价格';onlyAvailable=false;filterDay='';filterMinutes=60">清空筛选</button>
   </div>
   <VenueReviews v-if="reviews" :venue="reviews" @close="reviews=undefined"/>
+  <Announcements preview />
   <Activities preview />
   <ElDialog v-model="dialog" :title="chosen?.name" width="660px" class="dialog booking" align-center
     :show-close="!submitting" :close-on-click-modal="!submitting" :close-on-press-escape="!submitting">

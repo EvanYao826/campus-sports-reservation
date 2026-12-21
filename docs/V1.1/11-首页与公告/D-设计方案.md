@@ -6,7 +6,7 @@
 
 ## 阅读摘要
 
-首页继续展示场地和近期活动。公告与活动合并在同一功能模块，沿用活动中心入口，管理端沿用审核入口。
+首页继续展示场地和近期活动。学生端沿用活动中心入口。后台侧栏分别提供「活动审核」和「公告管理」，仅系统管理员可进入公告管理。
 
 ## 设计对象登记表
 
@@ -16,7 +16,7 @@
 | --- | --- | --- | --- |
 | 服务 | `J/notice/NoticeController.java`、`J/venue/HomeService.java` | 控制发布与查询 | 新增 |
 | 表 | `sys_notice`、`venue_category`、`venue`、`reservation` | 读公告和聚合热度 | 复用 |
-| 页面 | `W/Venues.vue`、`W/Activities.vue`、`W/ActivityReview.vue` | 首页、活动与公告 | 复用 |
+| 页面 | `W/Venues.vue`、`W/Activities.vue`、`W/Announcements.vue`、`W/AdminAnnouncements.vue` | 首页、活动与公告 | 复用 |
 
 ## 处理流程与边界
 

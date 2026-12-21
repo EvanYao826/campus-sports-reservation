@@ -5,13 +5,14 @@ import { ElDialog, ElMessage } from 'element-plus'
 import { ArrowRight, CalendarDays, ChevronRight, Clock3, MapPin, Plus, School, Search, UserRound, UsersRound } from 'lucide-vue-next'
 import { ApiError, api, fail, useSession } from './api'
 import { type Activity, cover, schedule, useActivityClock, reviewLabels } from './activity'
+import Announcements from './Announcements.vue'
 import ActivityInfo from './ActivityInfo.vue'
 
 const props = defineProps<{preview?: boolean}>()
 const route = useRoute(), router = useRouter()
 const session = useSession()
-const tabs = {published:'活动广场', joined:'我的报名', mine:'我的申报'}
-const scope = computed(() => !props.preview && (route.query.scope==='mine' || route.query.scope==='joined') ? route.query.scope : 'published')
+const tabs = {published:'活动广场', announcements:'校园公告', joined:'我的报名', mine:'我的申报'}
+const scope = computed(() => !props.preview && (route.query.scope==='announcements' || route.query.scope==='mine' || route.query.scope==='joined') ? route.query.scope : 'published')
 const { started, state } = useActivityClock()
 const items = ref<Activity[]>([]), selected = ref<Activity>()
 const dialog = ref(false), loading = ref(false), failed = ref(false), busy = ref(false)
@@ -21,6 +22,7 @@ const visible = computed(() => props.preview ? items.value.filter(a=>!started(a)
 let request = 0
 async function load() {
   const token = ++request
+  if(scope.value==='announcements') return
   loading.value = true
   failed.value = false
   try {
@@ -82,10 +84,11 @@ async function register(item: Activity) {
           <button v-for="(label,key) in tabs" :key="key" :class="{active:scope===key}" :aria-pressed="scope===key"
             @click="scope===key ? load() : router.push({query:key==='published'?{}:{scope:key}})">{{label}}</button>
         </div>
-        <label class="search"><Search :size="17"/><input type="search" v-model="search" placeholder="搜索活动、单位或地点" aria-label="搜索活动"></label>
+        <label v-if="scope!=='announcements'" class="search"><Search :size="17"/><input type="search" v-model="search" placeholder="搜索活动、单位或地点" aria-label="搜索活动"></label>
       </div>
     </template>
-    <div v-if="loading" class="empty">正在加载活动…</div>
+    <Announcements v-if="scope==='announcements'"/>
+    <div v-else-if="loading" class="empty">正在加载活动…</div>
     <div v-else-if="failed" class="empty">活动加载失败<button @click="load">重新加载</button></div>
     <div v-else-if="!visible.length" class="empty">
       {{search?'没有匹配的活动':scope==='mine'?'你还没有申报活动':scope==='joined'?'你还没有报名活动':'暂无即将开始的活动'}}
