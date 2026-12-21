@@ -158,10 +158,17 @@ onMounted(()=>{
     else if (route.query.scope==='pending') filters.value.status='PENDING_PAYMENT'
     if (typeof route.query.no==='string' && /^[0-9a-f]{32}$/.test(route.query.no)) selected.value=route.query.no
   }
+  if(typeof route.query.venueId==='string') {
+    filters.value.venueId=route.query.venueId
+    expanded.value=true
+  }
   if (route.query.scope==='report' && typeof route.query.from==='string' && typeof route.query.to==='string') {
     filters.value.from=route.query.from
     filters.value.to=route.query.to
     filters.value.status={orders:'VALID',payments:'RECEIVED',refunds:'RETURNED'}[view]
+    if(view==='orders' && typeof route.query.status==='string' && Object.hasOwn(config.labels,route.query.status)) {
+      filters.value.status=route.query.status
+    }
   }
   if (view==='refunds' && route.query.scope==='overdue') filters.value.status='OVERDUE'
   if (view==='refunds' && route.query.scope==='failed') filters.value.status='FAILED'

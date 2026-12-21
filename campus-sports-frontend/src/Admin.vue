@@ -7,14 +7,14 @@ import AdminVenues from './AdminVenues.vue'
 import ActivityReview from './ActivityReview.vue'
 import AdminUsers from './AdminUsers.vue'
 import AdminRoles from './AdminRoles.vue'
-import type { Overview, Permission } from './admin'
+import type { Overview, Permission, ReportFilter } from './admin'
 import { api, fail, useSession, type Venue } from './api'
 
 const AdminAnnouncements = defineAsyncComponent(() => import('./AdminAnnouncements.vue'))
 const AdminMaintenance = defineAsyncComponent(() => import('./AdminMaintenance.vue'))
 const AdminOrders = defineAsyncComponent(() => import('./AdminOrders.vue'))
 const AdminDashboard = defineAsyncComponent(() => import('./AdminDashboard.vue'))
-const days = ref(7)
+const filter = ref<ReportFilter>({days:7})
 const session = useSession(), route = useRoute(), router = useRouter()
 const venues = ref<Venue[]>([])
 const busy = ref(false), failed = ref(false), overview = ref<Overview>()
@@ -35,14 +35,17 @@ const menu = computed(() => [
 const active = computed(() => menu.value.find(item => item.path === route.path))
 
 let sequence = 0
-async function load() {
+async function load(next=filter.value) {
   const id = ++sequence
   busy.value = true
   failed.value = false
   try {
-    const period = route.path === '/admin/dashboard' ? '?days='+days.value : ''
+    const params=new URLSearchParams()
+    for(const [key,value] of Object.entries(next)) if(value) params.set(key,String(value))
+    const period = route.path === '/admin/dashboard' ? '?'+params : ''
     const data = await api<Overview>('/admin/overview'+period)
     if (id !== sequence) return
+    if(period) filter.value=next
     overview.value = data
     if (!active.value) {
       await router.replace('/admin/dashboard')
@@ -87,18 +90,18 @@ watch(() => route.path, () => {
       </div>
     </div>
   </aside>
-  <section v-if="failed" class="admin-content empty">后台数据加载失败<button class="outline" @click="load">重新加载</button></section>
+  <section v-if="failed" class="admin-content empty">后台数据加载失败<button class="outline" @click="load({days:7})">重置并刷新</button></section>
   <section v-else-if="!overview || !active" class="admin-content empty">加载中…</section>
-  <AdminDashboard v-else-if="route.path==='/admin/dashboard'" :overview="overview" :days="days" :busy="busy"
-                  @period="days=$event; load()" @refresh="load"/>
+  <AdminDashboard v-else-if="route.path==='/admin/dashboard'" :overview="overview" :days="filter.days" :busy="busy"
+                  @period="load" @refresh="load()"/>
   <AdminUsers v-else-if="route.path==='/admin/students' || route.path==='/admin/staff'"
-              :key="route.path" :staff="route.path==='/admin/staff'" @changed="load"/>
+              :key="route.path" :staff="route.path==='/admin/staff'" @changed="load()"/>
   <AdminRoles v-else-if="route.path==='/admin/roles'"/>
   <ActivityReview v-else-if="route.path==='/admin/activities'" @pending-count="overview.pendingActivities=$event"/>
   <AdminAnnouncements v-else-if="route.path==='/admin/announcements'"/>
-  <AdminVenues v-else-if="route.path==='/admin/venues'" :venues="venues" :permissions="overview.permissions" :busy="busy" @refresh="load"/>
-  <AdminMaintenance v-else-if="route.path==='/admin/maintenance'" @changed="load"/>
-  <AdminOrders v-else :key="route.fullPath" :overview="overview" @refresh="load"/>
+  <AdminVenues v-else-if="route.path==='/admin/venues'" :venues="venues" :permissions="overview.permissions" :busy="busy" @refresh="load()"/>
+  <AdminMaintenance v-else-if="route.path==='/admin/maintenance'" @changed="load()"/>
+  <AdminOrders v-else :key="route.fullPath" :overview="overview" @refresh="load()"/>
 </template>
 
 <style scoped>

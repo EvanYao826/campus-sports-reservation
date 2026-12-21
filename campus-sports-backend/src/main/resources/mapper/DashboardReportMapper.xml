@@ -6,6 +6,16 @@
             AND EXISTS (SELECT 1 FROM venue_manager m WHERE m.venue_id=r.venue_id AND m.user_id=#{manager})
         </if>
     </sql>
+    <select id="states" resultType="com.campus.sports.vo.DashboardReport$State">
+        SELECT COALESCE(<include refid="com.campus.sports.mapper.AdminOrderMapper.attendance"/>, r.status) AS status,
+               COUNT(*) AS total
+        FROM reservation r LEFT JOIN reservation_checkin ci ON ci.reservation_id=r.id
+        WHERE r.start_time >= #{start} AND r.start_time &lt; #{until}
+          AND (r.status != 'PENDING_PAYMENT' OR r.expire_time > #{now})
+          <if test="venueId != null">AND r.venue_id=#{venueId}</if>
+          <include refid="scope"/>
+        GROUP BY 1 ORDER BY 1
+    </select>
     <select id="latest" resultType="com.campus.sports.vo.DashboardReport$Recent">
         SELECT r.reservation_no, r.venue_name_snapshot AS name, COALESCE(v.image,c.image) AS image, u.username,
                r.start_time,r.end_time,r.status,
@@ -13,7 +23,8 @@
                IF(#{finance}, r.amount, NULL) AS amount
         FROM reservation r JOIN venue v ON v.id=r.venue_id JOIN venue_category c ON c.id=v.category_id
         JOIN sys_user u ON u.id=r.user_id LEFT JOIN reservation_checkin ci ON ci.reservation_id=r.id
-        WHERE TRUE <include refid="scope"/> ORDER BY r.id DESC LIMIT 5
+        WHERE TRUE <if test="venueId != null">AND r.venue_id=#{venueId}</if>
+          <include refid="scope"/> ORDER BY r.id DESC LIMIT 5
     </select>
     <select id="attendance" resultType="com.campus.sports.mapper.DashboardReportMapper$Attendance">
         SELECT COUNT(CASE WHEN DATE(r.start_time)=DATE(#{now}) THEN 1 END) AS today_total,

@@ -147,3 +147,20 @@ td img { flex:none; }
   .recent .order-action { grid-area:action; }
   .recent img { display:none; }
 }
+
+.report-form,.breakdown { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:var(--gap); font-size:14px; }
+.report-form { align-items:end; }
+.report-form label { display:grid; gap:6px; font-size:13px; color:var(--muted); min-width:0; }
+.report-form :is(input,select) { max-width:100%; min-width:0; height:38px; padding:0 10px; border:1px solid var(--line); border-radius:7px; background:white; color:var(--text); }
+.report-form select { width:210px; }
+.report-form button { height:38px; }
+.breakdown { padding:15px 18px; overflow-wrap:anywhere; }
+.breakdown a { font-size:13px; padding:6px 10px; border-radius:6px; background:var(--soft); }
+.breakdown a:hover { color:var(--accent); background:var(--tint); }
+.breakdown b { margin-left:3px; }
+@media(max-width:640px) {
+  .report-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .report-form label:has(select),.breakdown strong { grid-column:1/-1; width:100%; }
+  .report-form select { width:100%; }
+  .report-form input { padding:0 4px; width:100%; }
+}

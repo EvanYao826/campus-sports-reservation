@@ -9,11 +9,11 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface DashboardReportMapper {
-    record Range(Long manager, boolean viewVenues, LocalDate previous, LocalDate start, LocalDate until) {}
+    record Range(Long manager, Long venueId, boolean viewVenues, LocalDate previous, LocalDate start, LocalDate until) {}
 
     // 所有预约、排行、流水和明细均在 SQL 中按场地授权过滤。
     String SCOPE = """
-            (#{manager} IS NULL OR EXISTS (SELECT 1 FROM venue_manager m
+            (#{venueId} IS NULL OR r.venue_id=#{venueId}) AND (#{manager} IS NULL OR EXISTS (SELECT 1 FROM venue_manager m
                 WHERE m.user_id = #{manager} AND m.venue_id = r.venue_id))
             """;
     String VALID = " r.status IN ('CONFIRMED','COMPLETED','NO_SHOW','ARCHIVED') ";
@@ -30,14 +30,16 @@ public interface DashboardReportMapper {
             FROM venue v JOIN venue_category c ON c.id=v.category_id
             LEFT JOIN reservation r ON r.venue_id=v.id AND r.start_time >= #{start} AND r.start_time < #{until}
             AND """ + VALID + """
-            WHERE (#{manager} IS NULL OR EXISTS (SELECT 1 FROM venue_manager m
+            WHERE (#{venueId} IS NULL OR v.id=#{venueId}) AND (#{manager} IS NULL OR EXISTS (SELECT 1 FROM venue_manager m
                 WHERE m.user_id = #{manager} AND m.venue_id = v.id))
             AND (#{viewVenues} OR r.id IS NOT NULL)
             GROUP BY v.id,c.id ORDER BY total DESC, v.id
             """)
     List<Court> courts(Range range);
 
-    List<Recent> latest(Long manager, boolean finance, java.time.LocalDateTime now);
+    List<State> states(Long manager, Long venueId, LocalDate start, LocalDate until, java.time.LocalDateTime now);
+
+    List<Recent> latest(Long manager, Long venueId, boolean finance, java.time.LocalDateTime now);
 
     @Select("""
             SELECT COALESCE(SUM(p.amount),0) FROM payment_order p
