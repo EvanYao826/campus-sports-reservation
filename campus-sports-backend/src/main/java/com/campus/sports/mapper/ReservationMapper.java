@@ -12,6 +12,9 @@ public interface ReservationMapper extends BaseMapper<Reservation> {
     List<ReservationVO> orders(@Param("user") long user, @Param("role") String role, @Param("finance") boolean finance,
                                @Param("no") String no);
 
+    @Select("SELECT venue_id FROM reservation WHERE reservation_no=#{no} AND user_id=#{user}")
+    Long ownedVenue(String no, long user);
+
     @Select("""
             SELECT id, status, amount, start_time, end_time, venue_id, expire_time, cancel_minutes, checkin_revision, checkin_deadline FROM reservation
             WHERE reservation_no = #{no} AND (#{user} IS NULL OR user_id = #{user}) FOR UPDATE

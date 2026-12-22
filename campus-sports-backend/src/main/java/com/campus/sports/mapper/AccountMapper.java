@@ -34,6 +34,9 @@ public interface AccountMapper extends BaseMapper<Account> {
     @Select("SELECT id FROM sys_user WHERE id = #{id} AND status = 'ACTIVE' FOR UPDATE")
     Long lockActive(long id);
 
+    @Select("SELECT id FROM sys_user WHERE id = #{id} AND status = 'ACTIVE' FOR SHARE")
+    Long shareActive(long id);
+
     @Update("""
             UPDATE sys_user SET username = #{profile.username}, real_name = #{profile.realName},
                 student_no = #{profile.studentNo}, college = #{profile.college}, grade = #{profile.grade},

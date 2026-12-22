@@ -191,6 +191,8 @@ flowchart LR
 
 默认付款截止时间取**提交后 10 分钟**和**开场时间**中的较早者。超时任务每轮结束 5 秒后再次扫描，查询空闲时段时也会排除已到期的占位。
 
+付款与下单都按学生、场地的顺序加锁，直到事务提交才释放。付款拿到预约和支付单锁后重新检查截止时间，等待期间已超时的订单会关单。已在截止前确认但尚未提交的付款，会让同场重订和本人跨场重订等待提交后再判断占用。
+
 [数据库迁移](campus-sports-backend/src/main/resources/db/migration) · [模拟支付入口](campus-sports-backend/src/main/java/com/campus/sports/controller/MockPaymentController.java)
 
 ### 3. 活动审核与限额报名
@@ -242,6 +244,7 @@ docker compose -p sports-check stop
 | [orders.mjs](tests/orders.mjs) | 另用 [sports-orders 隔离库](docs/订单与财务管理.md#隔离验证) 验证人工取消、并发退款、权限与对账 |
 | [dashboard.mjs](tests/dashboard.mjs) | 在 sports-check 隔离库临时写入跨日订单，对比预约量、收退款和管理范围，完成后清理测试流水 |
 | [expiry.mjs](tests/expiry.mjs) | 在 sports-check 内缩短测试订单期限，验证自动关单、时段释放与迟到支付 |
+| [payment-deadline.mjs](tests/payment-deadline.mjs) | 在独立 sports-review 库阻塞支付单或事件写入，验证跨截止点重订和支付结果 |
 | [activities.mjs](tests/activities.mjs) | 访客权限、审核、抢最后一个名额及取消报名 |
 | [redis-lua.mjs](tests/redis-lua.mjs) | 过期时间、投递失败清理、IP 滑动窗口 |
 | [redis.mjs](tests/redis.mjs) | 需额外启动第二个实例，按[双实例验证步骤](docs/验证码注册与资料保护.md#redis-配置与验证)检查会话共享和并发消费 |
