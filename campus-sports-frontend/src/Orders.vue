@@ -77,9 +77,18 @@ async function load(){
       if (!latest || latest.status!==chosen.value.status || latest.checkinTime) {
         dialog.value=false
         ElMessage.warning('预约状态已变化，请重新核对订单')
+      } else if (mode.value==='pay') {
+        // 每次失败都会生成新支付单。取消弹窗仍保留打开时的确认信息。
+        chosen.value=latest
       }
     }
-  } catch(e){if(id===sequence){failed.value=true;fail(e)}} finally{if(id===sequence) loading.value=false}
+  } catch(e){
+    if(id===sequence){
+      failed.value=true
+      dialog.value=false
+      fail(e)
+    }
+  } finally{if(id===sequence) loading.value=false}
 }
 function focus() {
   if (!loading.value && !busy.value && !dialog.value && !document.hidden) load()
@@ -187,7 +196,7 @@ async function submit(success=true){
           <button class="more" :disabled="busy" @click="receiptNo=o.reservationNo">{{o.refundNo?'退款详情':o.status==='CANCELLED'?'取消详情':'订单详情'}}</button>
           <button v-if="o.status==='COMPLETED'" :class="o.rating?'outline':'primary'" @click="reviewNo=o.reservationNo">{{o.rating?'查看评价':'评价场地'}}</button>
           <button v-if="o.status==='PENDING_PAYMENT'||(o.status==='CONFIRMED'&&canCancel(o))" class="outline" :disabled="busy" @click="open(o,'cancel')">取消预约</button>
-          <button v-if="session.demoPayment && o.status==='PENDING_PAYMENT'" class="primary" :disabled="busy || timeLeft(o)==='已到期'" @click="open(o,'pay')">去支付</button>
+          <button v-if="session.demoPayment && o.status==='PENDING_PAYMENT'" class="primary" :disabled="busy || loading || failed || timeLeft(o)==='已到期'" @click="open(o,'pay')">去支付</button>
           <button v-if="displayStatus(o)==='CHECKIN_DUE' && o.checkinRadius" class="primary" :disabled="busy" @click="checkIn(o)">
             {{locating===o.reservationNo?'定位中…':problem?.no===o.reservationNo?'重试签到':'立即签到'}}
           </button>

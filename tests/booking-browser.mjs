@@ -1,6 +1,7 @@
 // 仅在独立回归实例运行。需要 Playwright Core 和 Chromium。
 import assert from 'node:assert/strict'
 import { isolated } from './isolated.mjs'
+import { login, locationOf } from './client.mjs'
 import { createRequire } from 'node:module'
 isolated(8191,'sports-review')
 const {chromium}=createRequire(import.meta.url)('playwright-core')
@@ -83,6 +84,29 @@ try {
   await row.getByText('已全额退款',{exact:true}).waitFor()
   console.log('PASS 双标签页支付后旧取消被拦截，再次确认全额退款')
 
+  const admin=await login('admin'), student=await login('student')
+  const day=new Date(Date.parse((await student('venues')).now.slice(0,10))+4*86400000).toISOString().slice(0,10)
+  const {venue,slots}=await student('venues/1/availability?date='+day+'&minutes=60')
+  const slot=slots.find(s=>!s.reason && s.amount>0)
+  const {reservationNo}=await student('reservations',{...locationOf(venue),venueId:1,
+    start:slot.start,minutes:60,expectedAmount:slot.amount},201)
+  await page.goto(home+'orders')
+  await page.reload()
+  const retryRow=page.locator('#order-'+reservationNo)
+  await retryRow.getByText('去支付').click()
+  async function attempt(label,status) {
+    const response=page.waitForResponse(r=>r.url().endsWith('/api/payments/mock'))
+    await page.getByText(label,{exact:true}).click()
+    const r=await response
+    assert.equal((await r.json()).status,status)
+    return r.request().postDataJSON().paymentNo
+  }
+  const path='admin/orders/'+reservationNo
+  const deadline=(await admin(path)).order.expireTime
+  const first=await attempt('模拟支付失败','FAILED')
+  assert.equal((await admin(path)).order.expireTime,deadline)
+  assert.notEqual(await attempt('模拟支付成功','SUCCESS'),first)
+  assert.deepEqual((await admin(path)).payments.map(p=>p.status),['SUCCESS','FAILED'])
   await page.goto(home+'notices')
   await page.locator('.notice').filter({hasText:'审核通过'}).first().click()
   await page.locator('.activity-info').waitFor()
