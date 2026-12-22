@@ -1,0 +1,2 @@
+ALTER TABLE venue ADD COLUMN details_revision INT NOT NULL DEFAULT 0;
+ALTER TABLE user_notice ADD COLUMN revision INT NOT NULL DEFAULT 0;
