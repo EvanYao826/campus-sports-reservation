@@ -53,11 +53,13 @@ async function submit() {
       await api('/admin/refunds/'+o.refundNo+'/retry',{},'PUT')
       ElMessage.success('已按原退款单全额模拟退款')
     } else if (mode.value==='cancel') {
-      const result=await api<{status:string; refundStatus?:string}>(url+'/cancel',{
+      const result=await api<{status:string; refundStatus?:string; alreadyCancelled:boolean}>(url+'/cancel',{
         expectedStatus:o.status, reason:reason.value, refund:refund.value,
         simulateFailure:refund.value==='FULL' && simulateFailure.value
       },'PUT')
       if (result.status==='EXPIRED') ElMessage.warning('预约已超时')
+      else if (result.alreadyCancelled) ElMessage.warning('预约此前已取消，请核对订单中的实际款项处理结果')
+      else if (result.refundStatus==='NONE') ElMessage.success('预约已取消，保留收款，不退款')
       else if (result.refundStatus==='FAILED' || result.refundStatus==='PENDING') ElMessage.warning('已释放场地，退款待处理')
       else ElMessage.success(result.refundStatus==='SUCCESS'?'预约已取消，已全额模拟退款':'预约已取消')
     }

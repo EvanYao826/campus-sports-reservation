@@ -6,6 +6,14 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface PaymentMapper {
+    // 已取消订单只有实际收过款才有退款结论。NONE 表示保留原收款。
+    @Select("""
+            SELECT COALESCE(f.status, 'NONE') FROM payment_order p
+            LEFT JOIN refund_order f ON f.payment_id=p.id
+            WHERE p.reservation_id=#{id} AND p.paid_at IS NOT NULL
+            """)
+    String cancellationRefund(long id);
+
     @Insert("""
             INSERT INTO payment_order(payment_no, reservation_id, amount, status, created_at)
             VALUES (#{no}, #{id}, #{amount}, 'PENDING', CURRENT_TIMESTAMP)

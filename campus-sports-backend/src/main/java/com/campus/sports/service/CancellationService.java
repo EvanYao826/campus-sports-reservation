@@ -19,14 +19,14 @@ public class CancellationService {
         this.refunds = refunds;
     }
 
-    public record Result(String status, String refundStatus) {}
+    public record Result(String status, String refundStatus, boolean alreadyCancelled) {}
 
     public Result cancel(MemberVO actor, String no, AdminCancellation input, ReservationStatus expectedStatus) {
         // 取消和退款登记同事务。提交后独立模拟到账，结果写入失败时仍可按原号恢复。
         var cancellation = lifecycle.cancel(actor, no, input, expectedStatus);
-        String result = cancellation.refundNo() == null ? null :
+        String result = cancellation.refundNo() == null ? cancellation.refundStatus() :
                 settle(cancellation.refundNo(), input != null && input.simulateFailure());
-        return new Result(cancellation.status().name(), result);
+        return new Result(cancellation.status().name(), result, cancellation.alreadyCancelled());
     }
 
     public record MaintenanceRefund(String no) {}

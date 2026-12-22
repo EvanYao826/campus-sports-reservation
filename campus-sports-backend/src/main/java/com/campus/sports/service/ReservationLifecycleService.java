@@ -56,7 +56,7 @@ public class ReservationLifecycleService {
         }
     }
 
-    public record Cancellation(ReservationStatus status, String refundNo) {}
+    public record Cancellation(ReservationStatus status, String refundNo, String refundStatus, boolean alreadyCancelled) {}
 
     static boolean canCancel(LocalDateTime time, LocalDateTime start, int minutes) {
         return time.isBefore(start) && !start.isBefore(time.plusMinutes(minutes));
@@ -77,7 +77,10 @@ public class ReservationLifecycleService {
             throw new ResponseStatusException(FORBIDDEN, "请从后台操作");
         }
         Reservation order = lock(no, manual ? null : actor.id());
-        if (order.status == EXPIRED || order.status == CANCELLED) return new Cancellation(order.status, null);
+        if (order.status == EXPIRED) return new Cancellation(EXPIRED, null, null, false);
+        if (order.status == CANCELLED) {
+            return new Cancellation(CANCELLED, null, payments.cancellationRefund(order.id), true);
+        }
         if (order.status != expectedStatus) {
             throw new ResponseStatusException(CONFLICT, "预约状态已变化，请核对最新金额与退款规则后重新确认取消");
         }
@@ -113,7 +116,7 @@ public class ReservationLifecycleService {
         if ("ADMIN_CANCELLED".equals(action)) notices.send(order.id, action, reason);
         reservations.event(order.id, actor.id(), action, false);
         if (paid) reservations.event(order.id, actor.id(), full ? "REFUND_REQUESTED" : "NO_REFUND", true);
-        return new Cancellation(CANCELLED, refundNo);
+        return new Cancellation(CANCELLED, refundNo, paid && !full ? "NONE" : null, false);
     }
 
     @Scheduled(fixedDelay = 5000)

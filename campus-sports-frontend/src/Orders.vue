@@ -145,9 +145,14 @@ async function submit(success=true){
         else ElMessage.warning('支付单已关闭，请重新预约')
       }
     } else {
-      const res=await api<{status:string}>('/reservations/'+o.reservationNo+'/cancel',{expectedStatus:o.status},'PUT')
+      const res=await api<{status:string; refundStatus?:string; alreadyCancelled:boolean}>(
+        '/reservations/'+o.reservationNo+'/cancel',{expectedStatus:o.status},'PUT')
       dialog.value=false
-      ElMessage.success(res.status==='EXPIRED'?'预约已超时':'已取消预约')
+      const result=res.alreadyCancelled?'预约此前已取消':'已取消预约'
+      if(res.status==='EXPIRED') ElMessage.warning('预约已超时')
+      else if(res.refundStatus==='NONE') ElMessage.warning(result+'，已支付，不退款，请查看取消详情')
+      else if(res.refundStatus==='PENDING' || res.refundStatus==='FAILED') ElMessage.warning(result+'，'+refundLabels[res.refundStatus])
+      else ElMessage.success(res.refundStatus==='SUCCESS'?result+'，已全额模拟退款':result)
     }
   } catch(e){fail(e);dialog.value=false}
   finally{await load();busy.value=false}
@@ -188,7 +193,7 @@ async function submit(success=true){
         </template>
       </div>
       <div class="actions">
-        <div class="amount" v-if="['PENDING_PAYMENT','CONFIRMED','CHECKIN_DUE'].includes(displayStatus(o)) || o.refundNo">
+        <div class="amount" v-if="['PENDING_PAYMENT','CONFIRMED','CHECKIN_DUE'].includes(displayStatus(o)) || o.refundNo || (o.status==='CANCELLED' && o.paymentStatus==='SUCCESS')">
           <b>{{yuan(o.refundAmount ?? o.amount!)}}</b>
           <small v-if="paymentHint(o)" :class="{timer:o.status==='PENDING_PAYMENT',returned:o.refundStatus==='SUCCESS'}">{{paymentHint(o)}}</small>
         </div>
