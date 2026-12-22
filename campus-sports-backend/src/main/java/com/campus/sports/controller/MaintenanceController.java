@@ -57,9 +57,11 @@ public class MaintenanceController {
         return notices.unread(accounts.current(principal).id());
     }
 
+    record ReadNotice(Integer revision) {}
+
     @PutMapping("/notices/{id}/read")
     @ResponseStatus(NO_CONTENT)
-    void read(Principal principal, @PathVariable long id) {
-        notices.read(accounts.current(principal).id(), id);
+    void read(Principal principal, @PathVariable long id, @RequestBody ReadNotice input) {
+        notices.read(accounts.current(principal).id(), id, input.revision());
     }
 }

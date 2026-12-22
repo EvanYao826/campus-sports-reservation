@@ -103,10 +103,14 @@ try {
   assert.deepEqual(messages.map(n=>n.reservationNo).sort(),[paid,free].sort())
   assert.deepEqual((await notice(b)).map(n=>n.reservationNo),[unpaid])
   assert.equal(await a('notices/unread'),2)
-  const read = 'notices/'+messages[0].id+'/read'
-  await put(b,read,{},404)
-  await put(a,read)
-  await put(a,read)
+  const refunded=messages.find(n=>n.kind==='MAINTENANCE_REFUNDED')
+  const read = 'notices/'+refunded.id+'/read'
+  assert.equal(refunded.revision,1)
+  await put(b,read,{revision:1},404)
+  await put(a,read,{revision:0},409)
+  assert.equal(await a('notices/unread'),2)
+  await put(a,read,{revision:1})
+  await put(a,read,{revision:1})
   assert.equal(await a('notices/unread'),1)
   await book(a,10,15,409)
   const slots = (await a('venues/1/availability?date='+day+'&minutes=60')).slots

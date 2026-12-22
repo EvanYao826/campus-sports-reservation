@@ -31,8 +31,12 @@ public class UserNoticeService {
         return notices.unread(user);
     }
 
-    public void read(long user, long id) {
-        if (notices.read(user, id) != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "通知不存在");
+    public void read(long user, long id, Integer revision) {
+        if (revision == null || revision < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请刷新消息后再阅读");
+        if (notices.read(user, id, revision) == 1) return;
+        Integer current = notices.revision(user, id);
+        if (current == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "通知不存在");
+        if (!current.equals(revision)) throw new ResponseStatusException(HttpStatus.CONFLICT, "消息已更新，请重新查看");
     }
 
     @Scheduled(fixedDelay = 30000)

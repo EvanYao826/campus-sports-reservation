@@ -5,11 +5,11 @@ import ActivityInfo from './ActivityInfo.vue'
 import type { Activity } from './activity'
 import StudentReceiptDialog from './StudentReceiptDialog.vue'
 import { Bell, CalendarX2, ChevronRight, RefreshCw } from 'lucide-vue-next'
-import { type Order, api, fail, localTime, hour, useSession } from './api'
+import { type Order, ApiError, api, fail, localTime, hour, useSession } from './api'
 
 interface Notice {
   id:number; activityId:number|null; reservationNo:string|null; venueName:string; startTime:string; endTime:string
-  kind:string; reason:string; createdAt:string; readAt:string|null
+  kind:string; reason:string; createdAt:string; readAt:string|null; revision:number
 }
 const titles:Record<string,string> = {
   REGISTRATION_RELEASED:'管理员取消报名', ACTIVITY_APPROVED:'审核通过', ACTIVITY_REJECTED:'申报驳回', ACTIVITY_CHANGED:'活动安排变更', ACTIVITY_CANCELLED:'活动取消',
@@ -54,7 +54,16 @@ async function view(no:string|null, notice?:Notice) {
       receipt.value = order
     }
     if (notice && !notice.readAt) {
-      await api('/notices/'+notice.id+'/read',{},'PUT')
+      try {
+        await api('/notices/'+notice.id+'/read',{revision:notice.revision},'PUT')
+      } catch(e) {
+        if(e instanceof ApiError && e.status===409) {
+          receipt.value=undefined
+          activity.value=undefined
+          await load()
+        }
+        throw e
+      }
       notice.readAt = new Date().toISOString()
       session.unread = items.value.filter(n => !n.readAt).length
     }

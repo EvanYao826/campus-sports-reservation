@@ -116,7 +116,32 @@ try {
   assert.equal((await admin(path)).order.refundNo,undefined)
   console.log('PASS 弹窗内换单重试、管理员先取消不退款的结果提示')
 
+  const next=await student('reservations',{...locationOf(venue),venueId:1,
+    start:slot.start,minutes:60,expectedAmount:slot.amount},201)
+  const pending=(await student('reservations/mine?no='+next.reservationNo)).items[0]
+  await student('payments/mock',{...next,paymentNo:pending.paymentNo,success:true})
+  const reason='跨页退款'+Date.now()
+  await admin('admin/orders/'+next.reservationNo+'/cancel',
+    {expectedStatus:'CONFIRMED',refund:'FULL',simulateFailure:true,reason},200,'PUT')
+  const {refundNo}=(await admin('admin/orders/'+next.reservationNo)).order
   await page.goto(home+'notices')
+  const message=page.locator('.notice').filter({hasText:reason})
+  const beforeRead=page.waitForResponse(r=>r.url().endsWith('/read'))
+  await page.route('**/api/notices/*/read',async route=>{
+    await admin('admin/refunds/'+refundNo+'/retry',{},200,'PUT')
+    await route.continue()
+  },{times:1})
+  await message.click()
+  assert.equal((await beforeRead).status(),409)
+  await message.getByText('模拟退款已到账').waitFor()
+  await message.getByText('未读',{exact:true}).waitFor()
+  const afterRead=page.waitForResponse(r=>r.url().endsWith('/read'))
+  await message.click()
+  assert.equal((await afterRead).status(),204)
+  await page.getByText(/已全额退款/).first().waitFor()
+  await page.locator('.el-dialog__headerbtn:visible').first().click()
+  await message.getByText('未读',{exact:true}).waitFor({state:'detached'})
+  console.log('PASS 旧消息已读冲突，刷新后到账提醒仍未读')
   await page.locator('.notice').filter({hasText:'审核通过'}).first().click()
   await page.locator('.activity-info').waitFor()
   assert.equal(await page.locator('.record-fields').count(),0)
