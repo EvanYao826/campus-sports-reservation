@@ -34,7 +34,7 @@ public interface VenueSettingsMapper {
     @Select("SELECT COUNT(*) FROM venue_manager WHERE user_id=#{user} AND venue_id=#{id}")
     boolean assigned(long user, long id);
 
-    @Select("SELECT category_id,venue_name AS name,location,indoor,description,image FROM venue WHERE id=#{id}")
+    @Select("SELECT category_id,venue_name AS name,location,indoor,description,image,details_revision AS revision FROM venue WHERE id=#{id}")
     Details details(long id);
 
     @Insert("""
@@ -45,9 +45,10 @@ public interface VenueSettingsMapper {
 
     @Update("""
             UPDATE venue SET category_id=#{d.categoryId},venue_name=#{d.name},location=#{d.location},
-                indoor=#{d.indoor},description=#{d.description},image=#{d.image} WHERE id=#{id}
+                indoor=#{d.indoor},description=#{d.description},image=#{d.image},details_revision=details_revision+1
+            WHERE id=#{id} AND details_revision=#{d.revision}
             """)
-    void updateVenue(long id, Details d);
+    int updateVenue(long id, Details d);
 
     record Photo(byte[] content) {}
 

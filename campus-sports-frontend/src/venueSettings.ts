@@ -1,5 +1,6 @@
 export interface Category { id: number; name: string; image: string; venueCount: number }
 export interface Details {
+  revision: number
   categoryId: number; name: string; location: string; description: string; indoor: boolean; image: string | null
 }
 export interface Schedule {

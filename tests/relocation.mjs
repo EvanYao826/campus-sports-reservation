@@ -23,8 +23,13 @@ async function book(hour) {
 }
 const before=await book(10)
 await put('/opening',{open:false},200)
-await put('',{...draft,location:'南区'},200)
+const old=(await admin(path+'/settings')).details
+await put('',{...old,location:'南区'},200)
 await put('/checkin-area',{...south,revision:1})
+await put('',{...old,description:'旧页面只修改简介'},409)
+const current=(await admin(path+'/settings')).details
+assert.equal(current.location,'南区')
+assert.equal(current.revision,old.revision+1)
 await put('/opening',{open:true},200)
 const after=await book(14)
 await put('/opening',{open:false},200)

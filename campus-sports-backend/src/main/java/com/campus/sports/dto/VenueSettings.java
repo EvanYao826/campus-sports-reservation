@@ -10,7 +10,8 @@ public final class VenueSettings {
 
     public record Category(String name, String image) {}
     public record CategoryItem(long id, String name, String image, long venueCount) {}
-    public record Details(Long categoryId, String name, String location, Boolean indoor, String description, String image) {}
+    public record Details(Long categoryId, String name, String location, Boolean indoor, String description, String image,
+                          Integer revision) {}
     public record Weekly(Integer weekDay, LocalTime startTime, LocalTime endTime) {}
     public record Special(LocalDate specialDate, LocalTime startTime, LocalTime endTime) {}
     public record Calendar(Integer revision, List<Weekly> weekly, List<Special> special) {}

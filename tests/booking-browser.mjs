@@ -172,6 +172,46 @@ try {
   await peer.getByText('放弃草稿，载入最新值').click()
   assert.deepEqual(await dates(peer.locator('form > .calendar input[type=date]')),saved)
   console.log('PASS 两页编辑日历，旧版本保留草稿并显示最新值')
+  await peer.getByRole('button',{name:'取消',exact:true}).click()
+  const {id}=await admin('admin/venues',{categoryId:1,name:'资料冲突'+year,location:'北区',
+    indoor:true,description:'原始简介',image:null},201)
+  for (const tab of [page,peer]) {
+    await tab.reload()
+    await tab.locator('.court').filter({hasText:'资料冲突'+year}).getByText('编辑资料').click()
+    await tab.getByLabel('场地位置').waitFor()
+  }
+  await page.getByLabel('场地位置').fill('南区')
+  await peer.getByLabel('场地简介').fill('只更新简介')
+  await page.getByRole('button',{name:'保存',exact:true}).click()
+  await page.getByText('已保存场地资料').waitFor()
+  await peer.getByRole('button',{name:'保存',exact:true}).click()
+  await peer.locator('.current-config').getByText(/南区/).waitFor()
+  assert.equal(await peer.getByLabel('场地简介').inputValue(),'只更新简介')
+  await peer.getByText('已核对，继续编辑草稿').click()
+  assert.equal(await peer.getByLabel('场地位置').inputValue(),'南区')
+  await peer.getByRole('button',{name:'保存',exact:true}).click()
+  await peer.getByText('已保存场地资料').waitFor()
+  const details=(await admin('admin/venues/'+id+'/settings')).details
+  assert.equal(details.location,'南区')
+  assert.equal(details.description,'只更新简介')
+  console.log('PASS 两页分别编辑位置和简介，保留草稿并合并未修改的最新字段')
+  const photo=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=960
+    canvas.height=540
+    return canvas.toDataURL('image/jpeg').split(',')[1]
+  })
+  const upload=revision=>{
+    const data=new FormData()
+    data.append('details',new Blob([JSON.stringify({...details,revision})],{type:'application/json'}))
+    data.append('photo',new Blob([Buffer.from(photo,'base64')],{type:'image/jpeg'}),'venue.jpg')
+    return data
+  }
+  await admin('admin/venues/'+id,upload(details.revision-1),409,'PUT')
+  assert.equal((await admin('admin/venues/'+id+'/settings')).details.image,null)
+  await admin('admin/venues/'+id,upload(details.revision),200,'PUT')
+  assert.match((await admin('admin/venues/'+id+'/settings')).details.image,/^upload-/)
+  console.log('PASS 场地配图上传也按资料版本防止覆盖')
   assert.deepEqual(errors,[])
   console.log('PASS 慢响应、锁定选择、正确回执、丢失响应后查单，无重复提交')
 } finally { await browser.close() }

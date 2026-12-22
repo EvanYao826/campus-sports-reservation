@@ -23,7 +23,8 @@ const list=async()=> (await guest('venues')).items.filter(v=>v.id===id)
 assert.equal((await list())[0].status,'CLOSED')
 assert.equal((await list())[0].image,'campus')
 await admin(cats+'/'+categoryId,undefined,409,'DELETE')
-await put(admin,path,{...draft,image:'track'},200)
+await put(admin,path,{...draft,image:'track'},409)
+await put(admin,path,{...draft,image:'track',revision:0},200)
 assert.equal((await list())[0].image,'track')
 // 测试不经浏览器裁剪的直接上传。错误内容不得覆盖已保存的资料或配图。
 const multipart = size => {
@@ -34,7 +35,7 @@ const multipart = size => {
 }
 await put(admin,path,multipart(32),400)
 await put(admin,path,multipart(1024*1024+1),413)
-await put(admin,path,{...draft,image:'upload-other-venue'},400)
+await put(admin,path,{...draft,image:'upload-other-venue',revision:1},400)
 assert.equal((await settings()).details.name,draft.name)
 assert.equal((await settings()).details.image,'track')
 assert.equal((await settings()).schedule.weekly.length,7)
@@ -134,7 +135,7 @@ const left=Date.parse(initial.expireTime)-Date.parse((await guest('venues')).now
 assert.ok(left>24*60000 && left<=25*60000)
 await student('payments/mock',{reservationNo,paymentNo:initial.paymentNo,success:true})
 await put(admin,path+'/policy',{...policy,revision:1,cancelMinutes:10080})
-await put(admin,path,{...draft,name:'更名'+stamp,location:'新区'},200)
+await put(admin,path,{...draft,name:'更名'+stamp,location:'新区',revision:1},200)
 await put(admin,path+'/prices',{revision:1,pricingType:'FREE',rates:[]})
 assert.equal((await order()).cancelMinutes,15)
 assert.equal((await order()).name,draft.name)

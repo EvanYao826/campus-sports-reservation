@@ -83,6 +83,9 @@ public class VenueSettingsService {
         if (id != null) {
             lock(id);
             var details = settings.details(id);
+            if (!details.revision().equals(input.revision())) {
+                throw new ResponseStatusException(CONFLICT, "场地资料已变更，请核对最新值后再保存");
+            }
             previous = details.image();
             oldLocation = details.location();
         }
@@ -96,7 +99,7 @@ public class VenueSettingsService {
         require(input.indoor() != null && input.description() != null && input.description().length() <= 1000,
                 "请指定室内或室外，简介不超过 1000 字");
         var item = new Details(input.categoryId(), text(input.name(), 128), text(input.location(), 255),
-                input.indoor(), input.description().strip(), image);
+                input.indoor(), input.description().strip(), image, input.revision());
         if (id == null) {
             id = settings.nextVenue();
             settings.createVenue(id, item);
@@ -104,7 +107,7 @@ public class VenueSettingsService {
                 settings.addWeekly(id, new Weekly(day, LocalTime.of(8, 0), LocalTime.of(22, 0)));
             }
         } else {
-            settings.updateVenue(id, item);
+            checkRevision(settings.updateVenue(id, item));
             if (!item.location().equals(oldLocation)) settings.notifyAddressChange(id);
             if (previous != null && previous.startsWith("upload-") && !previous.equals(image)) {
                 settings.removePhoto(id);

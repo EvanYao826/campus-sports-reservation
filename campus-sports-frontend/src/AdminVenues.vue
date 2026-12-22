@@ -28,8 +28,20 @@ const current = ref<Venue>(), settings = ref<Settings>(), details = ref<Details>
 const latest=ref<Settings>()
 function reconcile(useLatest:boolean) {
   const section=mode.value
-  if (!settings.value || !latest.value || section==='categories' || section==='details') return
-  if (useLatest) settings.value=latest.value
+  if (!settings.value || !latest.value || section==='categories') return
+  if (section==='details' && details.value) {
+    const base=settings.value.details, draft=details.value
+    const merged={...latest.value.details}
+    if (useLatest) photo.value=null
+    else {
+      // 只把本页编辑过的字段带到新版本上，避免修改简介时还原已更新的地址。
+      for (const key of Object.keys(base) as (keyof Details)[]) {
+        if(key!=='revision' && draft[key]!==base[key]) Object.assign(merged,{[key]:draft[key]})
+      }
+    }
+    settings.value=latest.value
+    details.value=merged
+  } else if (useLatest) settings.value=latest.value
   else settings.value[section].revision=latest.value[section].revision
   latest.value=undefined
 }
@@ -64,8 +76,8 @@ function open(section:Mode, venue?:Venue) {
     current.value = venue
     if (section==='categories' || section==='details') await fetchCategories()
     settings.value = venue ? await api<Settings>(base+'/'+venue.id+'/settings') : undefined
-    details.value = settings.value?.details ?? {
-      name:'', categoryId:categories.value[0]?.id ?? 0, location:'', description:'', image:null, indoor:true
+    details.value = settings.value ? {...settings.value.details} : {
+      revision:0, name:'', categoryId:categories.value[0]?.id ?? 0, location:'', description:'', image:null, indoor:true
     }
     dialog.value = true
   })
@@ -89,8 +101,13 @@ function save() {
           form.append('photo', photo.value, 'venue.jpg')
           body = form
         }
-        const result=await api<{id:number}>(base+(id?'/'+id:''), body, id?'PUT':'POST')
-        if (!id) area.value={id:result.id,name:details.value!.name}
+        try {
+          const result=await api<{id:number}>(base+(id?'/'+id:''), body, id?'PUT':'POST')
+          if (!id) area.value={id:result.id,name:details.value!.name}
+        } catch(e) {
+          if (id && e instanceof ApiError && e.status===409) latest.value=await api<Settings>(base+'/'+id+'/settings')
+          throw e
+        }
       } else if (settings.value && id) {
         try {
           await api(base+'/'+id+'/'+section, settings.value[section], 'PUT')
@@ -202,7 +219,7 @@ const reviews=ref<Venue>(), area=ref<Pick<Venue,'id'|'name'>>()
           <small v-if="current">地址修改仅影响新单，旧单保留原址。实际迁址请新建场地，或等有效订单结束后暂停预约、同步调整地址与签到范围。</small>
           <label>场地位置<input required maxlength="255" v-model.trim="details.location"></label>
           <label>场地简介<textarea maxlength="1000" rows="3" v-model="details.description" placeholder="设施、装备及使用注意事项"></textarea></label>
-          <VenuePhotoPicker v-model="details.image" v-model:photo="photo" v-model:cropping="cropping"
+          <VenuePhotoPicker :key="details.revision" v-model="details.image" v-model:photo="photo" v-model:cropping="cropping"
             :category-image="categoryImage" :disabled="working" />
         </template>
         <VenueCalendar v-else-if="mode==='schedule' && settings" :schedule="settings.schedule"/>
@@ -216,14 +233,22 @@ const reviews=ref<Venue>(), area=ref<Pick<Venue,'id'|'name'>>()
           </div>
           <p>提前 0 天表示仅限当天。同一学生在本场地的相邻预约合并计算连续时长。支付最迟到开场，未付订单可随时取消。</p>
         </template>
-        <section role="alert" v-if="latest && mode!=='details' && mode!=='categories'">
+        <section role="alert" v-if="latest && mode!=='categories'">
           <h4>其他人已修改{{titles[mode]}}，上方草稿已保留。请核对最新配置</h4>
           <fieldset class="current-config" disabled>
-            <VenueCalendar v-if="mode==='schedule'" :schedule="latest.schedule"/>
+            <template v-if="mode==='details'">
+              <p>{{latest.details.name}} · {{latest.details.location}}</p>
+              <p>{{categories.find(c=>c.id===latest?.details.categoryId)?.name}} · {{latest.details.indoor?'室内':'室外'}}</p>
+              <p>{{latest.details.description || '暂无简介'}}</p>
+              <img v-if="latest.details.image" width="140" :src="venueImage(latest.details.image)" alt="最新配图">
+              <p v-else>使用分类配图</p>
+            </template>
+            <VenueCalendar v-else-if="mode==='schedule'" :schedule="latest.schedule"/>
             <VenuePrices v-else-if="mode==='prices'" :prices="latest.prices"/>
             <template v-else><p v-for="[key,label] in fields" :key="key">{{label}}　{{latest.policy[key]}}</p></template>
           </fieldset>
-          <p>继续编辑后，保存会替换这一组配置，请把需要保留的改动合并到草稿。</p>
+          <p v-if="mode==='details'">继续编辑会保留你改过的字段，其余字段采用最新值。请核对合并后的地址和配图再保存。</p>
+          <p v-else>继续编辑后，保存会替换这一组配置，请把需要保留的改动合并到草稿。</p>
           <button type="button" class="outline" @click="reconcile(true)">放弃草稿，载入最新值</button>
           <button type="button" class="outline" @click="reconcile(false)">已核对，继续编辑草稿</button>
         </section>
