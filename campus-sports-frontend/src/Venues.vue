@@ -66,17 +66,9 @@ const midnight=setInterval(()=>{
   if(today.value && today.value!==new Date(Date.now()+session.offset+8*3600000).toISOString().slice(0,10)) sync()
 },30000)
 onUnmounted(()=>{clearInterval(midnight);document.removeEventListener('visibilitychange',sync)})
-const pendingVenue=ref<Venue>()
-function startBooking(v: Venue){
-  if(session.user) return choose(v)
-  pendingVenue.value=v
-  session.prompt('登录后选择预约时段')
+function paused(v: Venue) {
+  return v.status!=='OPEN' || !v.checkinRadius || (!session.demoPayment && v.price!==0)
 }
-watch(()=>session.auth, auth=>{
-  if(auth || !pendingVenue.value) return
-  if(session.user?.role==='STUDENT') choose(pendingVenue.value)
-  pendingVenue.value=undefined
-})
 function choose(v: Venue){
   uncertain.value=''
   chosen.value=v
@@ -186,11 +178,9 @@ const reviews=ref<Venue>()
         <button v-if="v.reviews" class="score" @click="reviews=v">★ {{v.reviews.average.toFixed(1)}} · {{v.reviews.total}} 条评价 <ChevronRight :size="13"/></button>
         <small v-else>暂无评价</small>
         <p><MapPin :size="15"/>{{v.location}}</p>
-        <p><Clock3 :size="15"/>{{v.hours.join('、')}} {{v.availability}}
-          <button v-if="!session.user && v.status==='OPEN' && v.checkinRadius" class="browse-slots" @click="choose(v)">查看时段<ChevronRight :size="13"/></button>
-        </p>
+        <p><Clock3 :size="15"/>{{v.hours.join('、')}} {{v.availability}}</p>
         <div class="bottom"><b v-if="!v.hours.length">当日休息</b><b v-else>{{yuan(v.price)}}<small v-if="v.price"> / 小时起</small></b>
-          <button class="primary" :disabled="v.status!=='OPEN' || !v.checkinRadius || (!session.demoPayment && v.price!==0)" @click="startBooking(v)">{{v.status!=='OPEN'||!v.checkinRadius||(!session.demoPayment && v.price!==0)?'暂停预约':'立即预约'}}</button>
+          <button class="primary" :disabled="paused(v)" @click="choose(v)">{{paused(v)?'暂停预约':session.user?'立即预约':'查看时段'}}</button>
         </div>
       </div>
     </article>

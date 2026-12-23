@@ -84,8 +84,6 @@
 .body h3 { margin-bottom: 10px; font-size: 19px; }
 .body p { gap: 7px; font-size: 13px; margin-top: 5px; }
 .body p svg { color: #72808d; }
-.browse-slots { gap: 1px; margin: -6px 0 -6px auto; padding: 6px 0; }
-.browse-slots:hover { color: var(--accent); }
 .bottom { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 16px; }
 .bottom b { font-size: 20px; }
 .bottom button { font-size: 14px; padding: 0 16px; height: 36px; border-radius: 6px; }
