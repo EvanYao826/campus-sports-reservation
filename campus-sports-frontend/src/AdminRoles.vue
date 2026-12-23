@@ -41,9 +41,10 @@ async function save() {
 <template>
   <section class="admin-content roles">
     <div class="heading">
-      <h1>角色权限</h1>
+      <h1>账号与权限</h1>
       <button class="outline" :disabled="busy" @click="load"><RefreshCw :size="16"/>刷新</button>
     </div>
+    <slot/>
     <div v-if="data" class="admin-list">
       <article v-for="role in data.roles" :key="role.code" class="row">
         <div class="details">

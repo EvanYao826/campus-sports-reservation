@@ -103,10 +103,11 @@ async function changeStatus() {
 <template>
   <section class="admin-content people">
     <div class="heading">
-      <h1>{{ staff ? '管理人员' : '学生管理' }}</h1>
+      <h1>账号与权限</h1>
       <button v-if="staff" class="primary" @click="edit()"><Plus :size="16"/>新增管理人员</button>
       <button v-else class="outline" :disabled="loading" @click="load()"><RefreshCw :size="16"/>刷新</button>
     </div>
+    <slot/>
     <form class="people-filter" @submit.prevent="filter">
       <label class="search"><Search :size="17"/>
         <input v-model="keyword" type="search" maxlength="64" :placeholder="staff ? '搜索用户名' : '搜索用户名或学号'"

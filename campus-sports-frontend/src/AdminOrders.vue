@@ -123,7 +123,7 @@ function search() {
   load()
 }
 function reset() {
-  if (route.query.scope || route.query.no) return router.replace(route.path)
+  if (Object.keys(route.query).length) return router.replace(route.path)
   expanded.value=false
   filters.value=blank()
   search()
@@ -183,13 +183,14 @@ onMounted(()=>{
   <section class="admin-content ledger">
     <div class="heading">
       <div class="title">
-        <h1>{{config.title}}</h1>
+        <h1>{{view==='orders' ? config.title : '财务流水'}}</h1>
         <span class="count" aria-live="polite">{{error?'加载失败':busy && !rows.length?'查询中':'共 '+total+' 条'}}</span>
       </div>
       <button class="outline" :disabled="busy" @click="refresh"><RefreshCw :size="17" :class="{spinning:busy}"/>刷新</button>
     </div>
 
-    <div v-if="view==='orders'" class="quick" role="group" aria-label="订单快捷筛选">
+    <slot v-if="view!=='orders'" :query="dashboardScope==='report' ? route.query : {venueId:applied.venueId || undefined}"/>
+    <div v-else class="quick" role="group" aria-label="订单快捷筛选">
       <button v-for="s in shortcuts" :key="s.key" :aria-pressed="s.key===shortcut && (!!s.key || !filtered)" @click="quick(s.key)">{{s.name}}</button>
     </div>
     <form class="ledger-filters" :class="{expanded,limited:!canViewVenues}" @submit.prevent="search">
@@ -246,7 +247,6 @@ onMounted(()=>{
     <div v-if="dashboardScope" class="scope-note">
       <template v-if="dashboardScope==='report'">
         <span>{{config.labels[applied.status]}} · {{applied.from}} 至 {{applied.to}}</span>
-        <RouterLink v-if="view!=='orders'" :to="{path:view==='payments'?'/admin/refunds':'/admin/payments', query:route.query}">{{view==='payments'?'查看同期退款':'查看同期收款'}}</RouterLink>
       </template>
       <span v-else>{{dashboardScope==='overdue'?'退款待处理满 15 分钟或登记时间未知':dashboardScope==='today'?'今日预约总量':dashboardScope==='due'?'当前待签到':dashboardScope==='using'?'正在使用':dashboardScope==='verify'?'漏签待核实':dashboardScope==='failed'?'退款失败':'待支付订单'}}</span>
       <button @click="reset">查看全部</button>

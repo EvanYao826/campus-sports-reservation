@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
-import { Building2, CalendarDays, Wallet, ReceiptText, ShieldCheck, ClipboardCheck, LayoutDashboard,
-  GraduationCap, Contact, KeyRound, Wrench, Megaphone } from 'lucide-vue-next'
+import { Building2, CalendarDays, Wallet, ShieldCheck, ClipboardCheck, LayoutDashboard,
+  Users, Wrench, Megaphone } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import AdminVenues from './AdminVenues.vue'
 import ActivityReview from './ActivityReview.vue'
+import AdminTabs from './AdminTabs.vue'
 import AdminUsers from './AdminUsers.vue'
 import AdminRoles from './AdminRoles.vue'
 import type { Overview, Permission, ReportFilter } from './admin'
@@ -19,20 +20,29 @@ const session = useSession(), route = useRoute(), router = useRouter()
 const venues = ref<Venue[]>([])
 const busy = ref(false), failed = ref(false), overview = ref<Overview>()
 const can = (code: Permission) => overview.value?.permissions.includes(code)
-const menu = computed(() => [
-  {path:'/admin/dashboard', name:'工作台', icon:LayoutDashboard, visible:true},
-  {path:'/admin/venues', name:'场地管理', icon:Building2, visible:can('VENUE_VIEW')},
-  {path:'/admin/maintenance', name:'场地维护', icon:Wrench, visible:can('VENUE_MAINTAIN')},
-  {path:'/admin/orders', name:'预约订单', icon:CalendarDays, visible:can('ORDER_VIEW')},
-  {path:'/admin/payments', name:'支付记录', icon:Wallet, visible:can('ORDER_VIEW') && can('FINANCE_VIEW')},
-  {path:'/admin/refunds', name:'退款记录', icon:ReceiptText, visible:can('ORDER_VIEW') && can('FINANCE_VIEW')},
-  {path:'/admin/activities', name:'活动审核', icon:ClipboardCheck, visible:can('ACTIVITY_REVIEW'), count:overview.value?.pendingActivities},
-  {path:'/admin/announcements', name:'公告管理', icon:Megaphone, visible:session.user?.role==='ADMIN'},
-  {path:'/admin/students', name:'学生管理', icon:GraduationCap, visible:can('USER_MANAGE')},
-  {path:'/admin/staff', name:'管理人员', icon:Contact, visible:can('USER_MANAGE')},
-  {path:'/admin/roles', name:'角色权限', icon:KeyRound, visible:can('ROLE_MANAGE')}
-].filter(item => item.visible))
-const active = computed(() => menu.value.find(item => item.path === route.path))
+const menu = computed(() => {
+  const accounts = [
+    {path:'/admin/students', name:'学生管理', visible:can('USER_MANAGE')},
+    {path:'/admin/staff', name:'管理人员', visible:can('USER_MANAGE')},
+    {path:'/admin/roles', name:'角色权限', visible:can('ROLE_MANAGE')}
+  ].filter(tab => tab.visible)
+  const finance = [
+    {path:'/admin/payments', name:'支付记录'},
+    {path:'/admin/refunds', name:'退款记录'}
+  ]
+  return [
+    {path:'/admin/dashboard', name:'工作台', icon:LayoutDashboard, visible:true},
+    {path:'/admin/venues', name:'场地管理', icon:Building2, visible:can('VENUE_VIEW')},
+    {path:'/admin/maintenance', name:'场地维护', icon:Wrench, visible:can('VENUE_MAINTAIN')},
+    {path:'/admin/orders', name:'预约订单', icon:CalendarDays, visible:can('ORDER_VIEW')},
+    {path:finance[0].path, name:'财务流水', icon:Wallet, tabs:finance, visible:can('ORDER_VIEW') && can('FINANCE_VIEW')},
+    {path:'/admin/activities', name:'活动审核', icon:ClipboardCheck, visible:can('ACTIVITY_REVIEW'), count:overview.value?.pendingActivities},
+    {path:'/admin/announcements', name:'公告管理', icon:Megaphone, visible:session.user?.role==='ADMIN'},
+    {path:accounts[0]?.path, name:'账号与权限', icon:Users, tabs:accounts, visible:accounts.length>0}
+  ].filter(item => item.visible)
+})
+const active = computed(() => menu.value.find(item => item.tabs
+  ? item.tabs.some(tab => tab.path===route.path) : item.path===route.path))
 
 let sequence = 0
 async function load(next=filter.value) {
@@ -72,11 +82,11 @@ watch(() => route.path, () => {
 
 </script>
 <template>
-  <aside class="sidebar" :class="{expanded:menu.length>8}">
+  <aside class="sidebar" :class="{expanded:menu.length>4}">
     <div class="eyebrow">管理后台</div>
     <nav aria-label="管理模块">
-      <button v-for="item in menu" :key="item.path" :class="{active: route.path===item.path}"
-              :aria-pressed="route.path===item.path" @click="router.push(item.path)">
+      <button v-for="item in menu" :key="item.path" :class="{active: active===item}"
+              :aria-pressed="active===item" @click="(active!==item || !item.tabs) && router.push(item.path)">
         <component :is="item.icon" :size="18"/>{{item.name}}
         <span v-if="item.count" class="review-count" :aria-label="item.count+' 项待审核'" :title="item.count+' 项待审核'">
           {{item.count>99?'99+':item.count}}
@@ -95,13 +105,17 @@ watch(() => route.path, () => {
   <AdminDashboard v-else-if="route.path==='/admin/dashboard'" :overview="overview" :days="filter.days" :busy="busy"
                   @period="load" @refresh="load()"/>
   <AdminUsers v-else-if="route.path==='/admin/students' || route.path==='/admin/staff'"
-              :key="route.path" :staff="route.path==='/admin/staff'" @changed="load()"/>
-  <AdminRoles v-else-if="route.path==='/admin/roles'"/>
+              :key="route.path" :staff="route.path==='/admin/staff'" @changed="load()">
+    <AdminTabs :group="active"/>
+  </AdminUsers>
+  <AdminRoles v-else-if="route.path==='/admin/roles'"><AdminTabs :group="active"/></AdminRoles>
   <ActivityReview v-else-if="route.path==='/admin/activities'" @pending-count="overview.pendingActivities=$event"/>
   <AdminAnnouncements v-else-if="route.path==='/admin/announcements'"/>
   <AdminVenues v-else-if="route.path==='/admin/venues'" :venues="venues" :permissions="overview.permissions" :busy="busy" @refresh="load()"/>
   <AdminMaintenance v-else-if="route.path==='/admin/maintenance'" @changed="load()"/>
-  <AdminOrders v-else :key="route.fullPath" :overview="overview" @refresh="load()"/>
+  <AdminOrders v-else :key="route.fullPath" :overview="overview" @refresh="load()">
+    <template #default="{query}"><AdminTabs :group="active" :query="query"/></template>
+  </AdminOrders>
 </template>
 
 <style scoped>
