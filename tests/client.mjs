@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 const base = process.env.SPORTS_URL || 'http://127.0.0.1:8180'
-export function client(portal='student') {
+export function client(portal='student',origin=base) {
   let cookie='', csrf=''
-  return async (path, body, expected=200, method=body?'POST':'GET', server=base)=>{
+  return async (path, body, expected=200, method=body?'POST':'GET', server=origin)=>{
     if (portal==='admin' && path.startsWith('auth/')) path='admin/'+path
     const form = body instanceof URLSearchParams, upload = body instanceof FormData
     const res = await fetch(server+'/api/'+path,{method,headers:{cookie,'X-CSRF-TOKEN':csrf,
@@ -17,8 +17,8 @@ export function client(portal='student') {
     return data
   }
 }
-export async function login(username,register=false,portal=['admin','manager'].includes(username)?'admin':'student') {
-  const request=client(portal)
+export async function login(username,register=false,portal=['admin','manager'].includes(username)?'admin':'student',origin=base) {
+  const request=client(portal,origin)
   const initial=await request('auth/session')
   const password=register ? 'DemoTest81' : 'Sport123'
   if(register){
