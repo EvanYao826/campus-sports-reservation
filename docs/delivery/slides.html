@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>跃动校园 · 毕业设计答辩</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142c3e;--red:#c84217;--green:#13766e;--line:#ccd7da}
+body{margin:0;background:#0c2030;color:var(--ink);font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{container-type:inline-size;position:relative;aspect-ratio:16/9;width:min(100vw,177.77778vh);margin:auto;top:max(0px,(100vh - 56.25vw)/2)}
+section{display:none;overflow:hidden;position:relative;padding:4cqw 6cqw 5cqw;width:100cqw;height:56.25cqw;background:#f8f9f5}
+section.active{display:flex;flex-direction:column;justify-content:center}
+header{position:absolute;left:6cqw;top:3.3cqw;display:flex;align-items:center;gap:1cqw;font-size:1.35cqw;color:var(--green);font-weight:bold;letter-spacing:.09em}
+header img{width:2.5cqw}
+footer{position:absolute;bottom:2.3cqw;left:6cqw;right:6cqw;display:flex;justify-content:space-between;color:#536978;font-size:1.1cqw;border-top:1px solid var(--line);padding-top:1cqw}
+h1,h2,h3,p{margin:0}
+h1{font-size:5.1cqw;line-height:1.3;letter-spacing:-.04em}
+h2{font-size:3.35cqw;line-height:1.32;letter-spacing:-.03em;margin-bottom:2.4cqw}
+h3{font-size:1.95cqw;line-height:1.45;margin-bottom:.6cqw}
+p{font-size:1.68cqw;line-height:1.65;color:#3d5664}
+b{color:var(--red)}
+.cover{background:#112c40;color:white}
+.cover>img{position:absolute;inset:0 0 0 auto;width:47%;height:100%;object-fit:cover;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%)}
+.cover header,.cover p{color:#d1e6e7}
+.cover p{margin-top:2.6cqw;font-size:1.8cqw}
+.cover footer{right:52cqw;color:#bdd4dd;border-color:#536978}
+.split{display:grid;grid-template-columns:1fr 1.35fr;gap:4cqw;align-items:center}
+.split img{max-width:100%;max-height:42cqw;display:block;margin:auto;box-shadow:0 .6cqw 2.5cqw #102e451c;border-radius:.65cqw}
+.mobile{grid-template-columns:1.8fr 1fr;gap:6cqw}
+.row{border-top:1px solid var(--line);padding:1.35cqw 0}
+.row:last-child{padding-bottom:0}
+.row strong{display:block;color:var(--green);font-size:1.25cqw;letter-spacing:.08em;margin-bottom:.4cqw}
+table{border-collapse:collapse;width:100%;font-size:1.7cqw;line-height:1.5;text-align:left}
+td,th{border-bottom:1px solid var(--line);padding:1.35cqw .6cqw}
+th{color:var(--green);font-size:1.35cqw}
+td:first-child{font-weight:700}
+.note{margin-top:1.9cqw;font-size:1.45cqw}
+.stat{display:flex;gap:4cqw;margin:1cqw 0 2.5cqw}
+.stat div{flex:1;border-top:.23cqw solid var(--green);padding-top:1.5cqw;font-size:1.45cqw}
+.stat b{font-size:4.4cqw;display:block}
+nav{position:fixed;bottom:.55rem;right:.55rem;display:flex;gap:.35rem;opacity:.25}
+nav:hover,nav:focus-within{opacity:1}
+button{font:inherit;background:#143245;color:white;border:0;padding:.45rem .85rem;border-radius:.3rem;cursor:pointer}
+@page{size:16in 9in;margin:0}
+@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}main{width:16in;top:0;aspect-ratio:auto}section,section.active{display:flex;flex-direction:column;justify-content:center;break-after:page}section:last-child{break-after:auto}nav{display:none}}
+</style>
+<main>
+<section class="cover">
+<img src="../../campus-sports-frontend/public/images/badminton.webp" alt="羽毛球馆示意图">
+<header>跃动校园　/　软件工程毕业设计</header>
+<h1>校园体育场地<br>预约管理系统</h1>
+<p>如何让一次预约只占一个时段，<br>让每一笔收款和退款都能核对？</p>
+<footer>Spring Boot　×　Vue 3</footer>
+</section>
+<section>
+<header>01　使用场景</header>
+<div class="split mobile"><div>
+<h2>先看时段，登录后再确认</h2>
+<div class="row"><strong>查场</strong><p>按日期、时长和价格筛选。学生选中一小时的羽毛球场，系统展示试算价 15 元。</p></div>
+<div class="row"><strong>复查</strong><p>登录后再次查询余位。时段仍可订就恢复选择，若已被占用则提示重选。</p></div>
+<div class="row"><strong>提交</strong><p>免费预约直接确认。收费预约先占位，付款成功后确认。提交结果不明时可先查单。</p></div>
+</div><img src="../screenshots/guest-slot.png" alt="手机视口中的访客选时段界面"></div>
+<footer>学生端实测　·　Chromium 触摸视口</footer>
+</section>
+<section>
+<header>02　系统设计</header>
+<h2>三种角色如何处理同一笔预约</h2>
+<table><thead><tr><th>使用者</th><th>主要操作</th><th>访问范围</th></tr></thead>
+<tbody>
+<tr><td>学生</td><td>预约、支付、取消、签到、评价</td><td>仅本人订单和消息</td></tr>
+<tr><td>场馆管理员</td><td>查单、补签、核实漏签</td><td>仅负责场地，财务另行授权</td></tr>
+<tr><td>系统管理员</td><td>跨场地对账、处理退款、配置权限</td><td>全校场地，保留操作记录</td></tr>
+</tbody></table>
+<p class="note">Vue 3 负责页面交互，Spring Boot 在接口和业务层检查权限。MySQL 保存订单及流水，Redis 存储会话和验证码。</p>
+<footer>管理端　·　11 个一级入口合并为 8 个，原链接和权限检查保留</footer>
+</section>
+<section>
+<header>03　并发控制</header>
+<h2>支付刚好超时，场地归谁？</h2>
+<p>预约和支付都按学生、场地的顺序加锁。系统在取得支付单锁后重新检查时间。</p>
+<table><thead><tr><th>相对截止时间</th><th>学生甲的原单</th><th>学生乙尝试预订同一时段</th></tr></thead>
+<tbody>
+<tr><td>提前 1 秒</td><td>待支付，仍占用时段</td><td>冲突，拒绝提交</td></tr>
+<tr><td>恰好到期</td><td>尚未清扫，已不占用</td><td><b>可以重订</b></td></tr>
+<tr><td>执行清扫后</td><td>支付单关闭，迟到付款无效</td><td>新单可付款，清扫不影响确认结果</td></tr>
+</tbody></table>
+<p class="note">另一种顺序下，若甲在截止前已确认但事务延迟提交，乙等待后会被拒绝。数据库中仅保留一笔有效收款。</p>
+<footer>真实 MySQL 事务　·　E06、E07</footer>
+</section>
+<section>
+<header>04　收款与退款</header>
+<div class="split mobile"><div>
+<h2>失败能重试，退款能追溯</h2>
+<div class="row"><strong>支付尝试</strong><p>失败后更换支付单号，预约号和原截止时间保持不变。重复成功结果只确认一次。</p></div>
+<div class="row"><strong>取消边界</strong><p>以提前两小时为例。恰好两小时可取消，重复提交只退款一次。晚一秒则保留已付预约。</p></div>
+<div class="row"><strong>退款结果</strong><p>原收款记录保留。退款处理失败时可按原退款单号重试，学生可以查到最终结果。</p></div>
+</div><img src="../screenshots/admin-refund.png" alt="财务流水退款记录"></div>
+<footer>模拟资金流程　·　E03、E10、E15</footer>
+</section>
+<section>
+<header>05　运营核对</header>
+<div class="split" style="grid-template-columns:1fr 1.9fr;gap:3cqw"><div>
+<h2>用流水核对<br>工作台净收款</h2>
+<h3>377.51 − 347.51<br>= <b>30.00 元</b></h3>
+<p class="note">预约按开场日统计。收款按支付成功日，退款按到账日统计。</p>
+<p class="note">从工作台进入明细，切换支付与退款时保留日期和场地。</p>
+</div><img src="../screenshots/dashboard-v18.jpg" alt="工作台的场地、日期筛选与收退款汇总"></div>
+<footer>隔离测试数据　·　2026 年 12 月 23 日</footer>
+</section>
+<section>
+<header>06　验证与局限</header>
+<h2>恢复之后，学生还能查到原订单吗？</h2>
+<div class="stat"><div><b>25</b>张表的建表定义一致</div><div><b>61</b>笔预约完成恢复核对</div><div><b>51</b>条消息总量一致</div></div>
+<div class="row"><h3>从两份独立建库结果到一次完整还原</h3><p>全表数据导出后逐字节一致。重新登录，原订单、支付、退款和关联消息一致。断库恢复后，原页面可重试。</p></div>
+<div class="row"><h3>19 个验收场景中，18 项通过，1 项部分验证</h3><p>已测桌面 Edge 与 Chromium。移动端使用触摸视口和模拟坐标，仍需 Android 与 iOS 真机复测。支付与退款为本地模拟。</p></div>
+<footer>V1.1　·　数据库版本 V18　·　感谢各位老师</footer>
+</section>
+</main>
+<nav aria-label="翻页"><button aria-label="上一页">←</button><button aria-label="下一页">→</button></nav>
+<script>
+const pages=[...document.querySelectorAll('section')]
+let index=0
+pages.forEach((page,i)=>{
+  page.querySelector('header').insertAdjacentHTML('afterbegin','<img alt="" src="../../campus-sports-frontend/public/mark.svg">')
+  const n=document.createElement('span')
+  n.textContent=(i+1)+' / '+pages.length
+  page.querySelector('footer').append(n)
+})
+function show(i){
+  index=Math.max(0,Math.min(pages.length-1,i))
+  pages.forEach((p,j)=>p.classList.toggle('active',j===index))
+}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>show(index+(i?1:-1)))
+addEventListener('keydown',e=>{
+  if(e.key===' ' && e.target.tagName==='BUTTON')return
+  if(['ArrowRight','PageDown',' '].includes(e.key))show(index+1)
+  if(['ArrowLeft','PageUp'].includes(e.key))show(index-1)
+  if(e.key==='Home')show(0)
+  if(e.key==='End')show(pages.length-1)
+})
+show(0)
+</script>
+</html>
