@@ -23,7 +23,8 @@ for (const contact of ['139'+stamp.slice(-8), 'test'+stamp+'@example.test']){
   const {demoCode:code}=await a('auth/code',{contact})
   assert.match(code,/^\d{6}$/)
   await a('auth/code',{contact},429)
-  const body={contact,code,password}
+  // E01 额外提交的角色不能改变学生注册流程。
+  const body={contact,code,password,role:'ADMIN'}
   await b('auth/register',body,400)
   await a('auth/register',{...body,code:'wrong'},400)
   await a('auth/register',{...body,contact:'other@example.test'},400)
@@ -47,7 +48,7 @@ for (const contact of ['139'+stamp.slice(-8), 'test'+stamp+'@example.test']){
     await a('auth/profile',profile,409)
     profile.studentNo+='B'
   }
-  await a('auth/profile',profile,204)
+  await a('auth/profile',{...profile,role:'ADMIN'},204)
   const active=await a('auth/session')
   assert.equal(active.profileRequired,false)
   assert.deepEqual(Object.keys(active.user).sort(),['id','role','username'])
