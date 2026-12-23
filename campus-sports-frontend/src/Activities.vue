@@ -77,7 +77,7 @@ async function register(item: Activity) {
     <template v-else>
       <div class="heading">
         <h1>活动中心</h1>
-        <RouterLink class="primary" to="/activities/new"><Plus :size="17"/>申报活动</RouterLink>
+        <RouterLink v-if="scope!=='announcements'" class="primary" to="/activities/new"><Plus :size="17"/>申报活动</RouterLink>
       </div>
       <div class="toolbar">
         <div class="categories" role="group" aria-label="活动列表">
@@ -94,7 +94,7 @@ async function register(item: Activity) {
       {{search?'没有匹配的活动':scope==='mine'?'你还没有申报活动':scope==='joined'?'你还没有报名活动':'暂无即将开始的活动'}}
       <button v-if="search" @click="search=''">清空搜索</button>
       <RouterLink v-else-if="scope==='joined'" to="/activities">去活动广场</RouterLink>
-      <RouterLink v-else to="/activities/new">申报活动</RouterLink>
+      <RouterLink v-else-if="preview" to="/activities/new">申报活动</RouterLink>
     </div>
     <div v-else-if="preview" class="agenda">
       <button v-for="a in visible" :key="a.id" class="event" @click="open(a)">
