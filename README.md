@@ -20,7 +20,7 @@
 
 ## 📖 项目简介
 
-跃动校园是一个软件工程毕业设计项目，采用 Spring Boot + Vue 前后端分离架构，支持桌面和手机浏览器。访客可以先查场地、看价格和浏览已发布活动。点击「立即预约」「立即报名」或查看个人记录时，页面才会弹出登录窗口。
+跃动校园是一个软件工程毕业设计项目，采用 Spring Boot + Vue 前后端分离架构，支持桌面和手机浏览器。访客可以查场地、看价格、选时段和浏览已发布活动。选好时段后点击「登录后预约」。系统复查余位后，由学生确认提交。报名和个人记录也需要登录。
 
 - **场地预约**支持篮球、羽毛球、网球和乒乓球。免费场地提交即确认，收费场地先保留时段，支付成功后确认。
 - **活动中心**支持学生申报、管理员审核、驳回修改、限额报名、重叠提醒和取消报名。管理员可调整或取消未开始的活动，站内消息通知报名者。首页展示最近三项尚未开始的活动。
@@ -51,7 +51,7 @@
 | :---: | :---: | :---: | :---: |
 | [![手机端场地列表](docs/screenshots/mobile.jpg)](docs/screenshots/mobile.jpg) | [![选择羽毛球场和 1.5 小时的预约时段](docs/screenshots/booking.jpg)](docs/screenshots/booking.jpg) | [![模拟支付弹窗，展示金额、付款倒计时和成功失败选项](docs/screenshots/payment.jpg)](docs/screenshots/payment.jpg) | [![篮球交流赛详情、报名人数和报名入口](docs/screenshots/event.jpg)](docs/screenshots/event.jpg) |
 
-截图来自本地运行的应用，手机端使用 Chromium 触摸视口。点击图片可查看原图。[场地示意图来源](docs/场地示意图.md)
+上图为早期演示截图，手机端使用 Chromium 触摸视口。新版后台可查看[账号与权限](docs/screenshots/admin-roles.png)和[财务流水](docs/screenshots/admin-refund.png)。点击图片可查看原图。[场地示意图来源](docs/场地示意图.md)
 
 <a id="start"></a>
 ## 🚀 快速启动
@@ -244,6 +244,7 @@ docker compose -p sports-check stop
 | [orders.mjs](tests/orders.mjs) | 另用 [sports-orders 隔离库](docs/订单与财务管理.md#隔离验证) 验证人工取消、并发退款、权限与对账 |
 | [dashboard.mjs](tests/dashboard.mjs) | 在 sports-check 隔离库临时写入跨日订单，对比预约量、收退款和管理范围，完成后清理测试流水 |
 | [expiry.mjs](tests/expiry.mjs) | 在 sports-check 内缩短测试订单期限，验证自动关单、时段释放与迟到支付 |
+| [导航与预约回归](tests/navigation-browser.mjs) | 在独立 sports-review 环境核对访客选时段、登录复查、模拟支付和退款、后台分组及权限，见[测试报告](docs/testing/report.md) |
 | [payment-deadline.mjs](tests/payment-deadline.mjs) | 在独立 sports-review 库阻塞支付单或事件写入，验证跨截止点重订和支付结果 |
 | [activities.mjs](tests/activities.mjs) | 访客权限、审核、抢最后一个名额及取消报名 |
 | [redis-lua.mjs](tests/redis-lua.mjs) | 过期时间、投递失败清理、IP 滑动窗口 |
@@ -286,6 +287,8 @@ campus-sports-reservation/
 
 | 想了解的内容 | 入口 |
 | --- | --- |
+| 交付复演与答辩 | [部署及恢复](docs/deployment/guide.md) · [答辩 PDF](docs/delivery/答辩演示稿.pdf) · [演示脚本](docs/delivery/demo.md) · [论文素材](docs/thesis/README.md) |
+| 三类角色、页面精简和待交付项 | [功能与交付清单](docs/delivery/checklist.md) · [E01–E19 测试报告](docs/testing/report.md) |
 | 业务与代码审查、修复建议及验收标准 | [2026-12-20 全项目审查报告](docs/2026-12-20-全项目审查报告.md) |
 | 到场签到、爽约核实与学生评分 | [履约与评价](docs/履约与评价.md) |
 | 预约订单、支付流水、人工取消与退款重试 | [订单与财务管理](docs/订单与财务管理.md) |
@@ -296,7 +299,7 @@ campus-sports-reservation/
 | 真实验证码发送与 Redis 部署 | [验证码注册与资料保护](docs/验证码注册与资料保护.md) |
 | 全部文档 | [文档导航](docs/README.md) |
 
-公告和完整运营报表仍待完善。当前尚未接入学校学籍系统和真实支付渠道。
+公告支持定时发布、置顶与撤下。工作台可按场地和日期查看预约与收退款明细。后台「财务流水」包含支付和退款记录，「账号与权限」包含学生、管理人员和角色权限。当前尚未接入学校学籍系统和真实支付渠道。
 
 > [!WARNING]
 > 请勿将演示配置直接用于公网。真实部署前需关闭 `demo` 配置，使用独立数据库并更换默认凭据和 `OTP_HMAC_KEY`。联系方式验证只能确认收件能力，无法证明学生身份。
